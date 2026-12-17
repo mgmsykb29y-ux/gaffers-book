@@ -1,6 +1,6 @@
 'use strict';
-/* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js） */
-const VERSION = '1.1.1';
+/* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js、記録は season.js） */
+const VERSION = '1.2.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };
@@ -49,7 +49,7 @@ async function dbDel(k) {
     await new Promise((ok, ng) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = ok; t.onerror = t.onabort = () => ng(t.error); });
   } catch (e) { try { localStorage.removeItem('gb-' + k); } catch (_) { } }
 }
-const blank = () => ({ app: 'gaffers-book', schema: 2, drafts: {}, nations: [...NATIONS], careers: [], activeId: null, theme: 'dark', lastBackup: 0, changedAt: 0 });
+const blank = () => ({ app: 'gaffers-book', schema: 3, undo: {}, drafts: {}, nations: [...NATIONS], careers: [], activeId: null, theme: 'dark', lastBackup: 0, changedAt: 0 });
 let S = blank();
 let writing = Promise.resolve();
 function save(changed = true) {
@@ -154,12 +154,18 @@ function vNew() {
 }
 
 function vHome(c) {
-  const i = divIndex(c, c.club), stale = S.changedAt > S.lastBackup;
+  const i = divIndex(c, c.club), stale = S.changedAt > S.lastBackup, rank = myRank(c);
+  const list = seasonMatches(c, c.season), r = record(list), last = list[list.length - 1];
+  const titles = c.past.reduce((a, p) => a + p.trophies.length, 0);
   return `<main>${hero('head-home', c.ver + '・' + seasonLabel(c.ver, c.season), c.club, 'list')}
   <div class="row"><span class="row">${badge(c)}<span><b>${esc(c.manager || '監督名は未入力')}</b><br><span class="mu">${esc(COUNTRIES[c.country])}　${esc(divName(c, i))}</span></span></span><button class="line" data-act="go" data-v="settings">設定</button></div>
-  <div class="stats"><div><div class="num">${c.season}</div><div class="mu">シーズン目</div></div><div><div class="num">${c.past.length}</div><div class="mu">記録した過去</div></div><div><div class="num">${c.past.reduce((a, p) => a + p.trophies.length, 0)}</div><div class="mu">タイトル</div></div></div>
+  <div class="stats"><div><div class="num">${c.season}</div><div class="mu">シーズン目</div></div><div><div class="num">${rank ? rank + '<small>位</small>' : '―'}</div><div class="mu">今の順位</div></div><div><div class="num">${titles}</div><div class="mu">タイトル</div></div></div>
+  ${sec('直近の試合', list.length ? r.w + '勝 ' + r.d + '分 ' + r.l + '敗' : '')}
+  ${last ? matchCard(c, last) : '<p class="mu">今季の試合はまだ記録していません。</p>'}
+  <div class="row two"><button class="primary" data-act="mx_new">＋ 試合を記録</button><button class="line gold" data-act="go" data-v="table">順位表</button></div>
+  <button class="line row" data-act="go" data-v="players"><span>選手名鑑</span><span>${c.players.filter(inSquad).length}人　›</span></button>
+  <button class="line row gold" data-act="se_start"><span>シーズンを終える</span><span>${S.drafts['se:' + c.id] ? '入力の続き　›' : '›'}</span></button>
   ${stale && !window.TRIAL ? `<div class="box hi"><b>${S.lastBackup ? '前回のバックアップの後に変更があります' : 'まだバックアップがありません'}</b><p class="mu">ファイルに書き出しておくと、消えても戻せます。</p><button class="primary" data-act="export">バックアップを書き出す</button></div>` : ''}
-  <button class="line row" data-act="go" data-v="players"><span>選手名鑑</span><span>${c.players.length}人　›</span></button>
   ${sec(divName(c, i), c.divisions[i].length + 'クラブ')}
   <div class="list">${c.divisions[i].map(n => `<div class="${n === c.club ? 'me' : ''}"><span>${esc(n)}</span></div>`).join('')}</div>
   <button class="line" data-act="members">顔ぶれを直す</button>
@@ -207,17 +213,15 @@ function vHistory(c) {
     ${c.past.some(x => x.n === P.n) ? '<button class="line danger" data-act="pdel">この年の記録を消す</button>' : ''}
     <button class="line" data-act="pcancel">やめる</button>`;
   } else if (c.season < 2) {
-    body = `<p>1シーズン目が終わると、ここに歴史が積み上がります。シーズン終了の入力は第3段階で作ります。</p>`;
+    body = `<p>1シーズン目が終わると、ここに歴史が積み上がります。ホームの「シーズンを終える」で締めくくります。</p>`;
   } else {
     body = Array.from({ length: c.season - 1 }, (_, k) => c.season - 1 - k).map(n => {
       const p = c.past.find(x => x.n === n);
-      return `<button class="career" data-act="pedit" data-v="${n}"><span class="num" style="font-size:30px;color:var(--gold);width:52px;flex-shrink:0">${p && p.position ? p.position + '<small>位</small>' : '―'}</span><span><b>${seasonLabel(c.ver, n)}</b><span class="mu">${p ? esc(divName(c, p.division)) + (p.trophies.length ? '　' + esc(p.trophies.join('・')) : '') : 'タップして成績を足す'}</span></span></button>`;
+      return `<button class="career" data-act="pedit" data-v="${n}"><span class="num" style="font-size:30px;color:var(--gold);width:52px;flex-shrink:0">${p && p.position ? p.position + '<small>位</small>' : '―'}</span><span><b>${seasonLabel(c.ver, n)}</b><span class="mu">${p ? esc(divName(c, p.division)) + (p.w != null ? '　' + p.w + '勝' + p.d + '分' + p.l + '敗' : '') + (p.trophies.length ? '<br>' + esc(p.trophies.join('・')) : '') + (p.awards && p.awards.mvp ? '<br>最優秀選手 ' + esc(p.awards.mvp) : '') : 'タップして成績を足す'}</span></span></button>`;
     }).join('');
   }
   return `<main>${hero('head-hist', 'CLUB HISTORY', 'クラブ史')}${body}</main>`;
 }
-
-function vSoon(title, text) { return `<main>${hero('head-home', 'COMING NEXT', title)}<div class="box"><p>${text}</p></div></main>`; }
 
 function vSettings(c) {
   const last = S.lastBackup ? new Date(S.lastBackup).toLocaleString('ja-JP') : 'まだありません';
@@ -231,6 +235,7 @@ function vSettings(c) {
     <div class="sw">${COLORS.map(([n, v]) => `<button data-act="ccolor" data-v="${v}" style="--c:${v}" aria-label="${n}" aria-pressed="${c.color === v}"></button>`).join('')}</div>
     ${seg('ccurrency', CURRENCIES.map(x => [x, x]), c.currency)}
     <label class="line">エンブレムの写真を選ぶ<input type="file" accept="image/*" data-ch="cemblem" hidden></label>
+    ${S.undo[c.id] && S.undo[c.id].season === c.season - 1 ? '<button class="line" data-act="unseason">直前のシーズン終了を取り消す</button>' : ''}
     <button class="line danger" data-act="delete">このキャリアを削除</button>` : ''}
   <p class="mu">Gaffer's Book ${VERSION}${memOnly ? '　この環境では保存できません' : ''}</p></main>`;
 }
@@ -243,26 +248,29 @@ function render(keep) {
   if (!c && !['list', 'new', 'settings'].includes(V)) V = 'list';
   const html = V === 'new' ? vNew() : V === 'home' ? vHome(c) : V === 'members' ? vMembers(c) : V === 'history' ? vHistory(c)
     : V === 'settings' ? vSettings(c) : V === 'players' ? vPlayers(c) : VIEWS[V] ? VIEWS[V](c)
-    : V === 'matches' ? vSoon('試合', '試合と順位表の記録は第3段階で作ります。') : V === 'transfers' ? vSoon('移籍', '移籍の記録は第3段階で作ります。') : vList();
-  const nav = c && !['list', 'new'].includes(V) ? `<nav>${TABS.map(([v, l]) => `<button data-act="go" data-v="${v}" ${V === v || (v === 'players' && VIEWS[V]) ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>` : '';
+    : V === 'matches' ? vMatches(c) : V === 'transfers' ? vTransfers(c) : vList();
+  const nav = c && !['list', 'new'].includes(V) ? `<nav>${TABS.map(([v, l]) => `<button data-act="go" data-v="${v}" ${V === v || TAB_OF[V] === v ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>` : '';
   $('#app').innerHTML = html + nav;
   window.scrollTo(0, keep ? y : 0);
 }
-function go(v) { V = v; if (v !== 'history') P = null; render(); }
-const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk };
+function go(v) {
+  if (V === 'send' && v !== 'send' && SE && SE.step === 2 && active()) { applyStats(active()); save(); } // 途中の選手の成績も残す
+  V = v; if (v !== 'history') P = null; if (v !== 'table') { TE = null; TP = null; } render(); }
+const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk, mform: vMatchForm, tform: vTransferForm, table: vTable, send: vSeasonEnd };
+const TAB_OF = { player: 'players', pform: 'players', pstats: 'players', bulk: 'players', mform: 'matches', table: 'matches', tform: 'transfers', send: 'home' };
 
 /* ---------- career ---------- */
 function createCareer() {
   const f = F, own = f.mode === 'own', club = own ? f.name.trim() : f.club;
   const divisions = JSON.parse(JSON.stringify(L.clubs[f.ver][f.country]));
   if (own) divisions[f.join] = divisions[f.join].map(n => n === f.club ? club : n);
-  const c = { id: uid(), ver: f.ver, mode: f.mode, country: f.country, club, replaced: own ? f.club : '', manager: f.manager.trim(), color: f.color, currency: f.currency, emblem: f.emblem, season: f.from === 'mid' ? f.season : 1, joinDivision: f.join, divisions, past: [], players: [], createdAt: Date.now() };
+  const c = { id: uid(), ver: f.ver, mode: f.mode, country: f.country, club, replaced: own ? f.club : '', manager: f.manager.trim(), color: f.color, currency: f.currency, emblem: f.emblem, season: f.from === 'mid' ? f.season : 1, joinDivision: f.join, divisions, past: [], players: [], matches: [], transfers: [], table: null, extraClubs: [], extraComps: [], extraTitles: [], createdAt: Date.now() };
   S.careers.push(c); S.activeId = c.id; save();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (f.from === 'mid') { E = { div: f.join, a: null, paste: false, text: '', picked: new Set() }; go('members'); toast('今の顔ぶれに合わせてください'); }
   else { go('home'); toast('作成しました'); }
 }
-const norm = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /* 貼り付けた文字からクラブ名を探す。長い名前から先に取り、同じ所を二重に数えない */
 function findClubs(text, clubs) {
   let hay = ' ' + norm(text) + ' ';
@@ -292,7 +300,7 @@ async function exportBackup() {
   await writing;
   const now = new Date(), p = n => String(n).padStart(2, '0');
   const name = `gaffers-book-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.json`;
-  const blob = new Blob([JSON.stringify({ ...S, drafts: {}, photos: PHOTOS, lastBackup: Date.now() })], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ ...S, drafts: {}, undo: {}, photos: PHOTOS, lastBackup: Date.now() })], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
@@ -314,7 +322,8 @@ function clean(c) {
     manager: str(c.manager, 30), color: COLORS.some(x => x[1] === c.color) ? c.color : '#c8202f', currency: CURRENCIES.includes(c.currency) ? c.currency : '€',
     emblem: typeof c.emblem === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(c.emblem) ? c.emblem : '',
     season, joinDivision: int(c.joinDivision, 0, base.length - 1, 0), divisions: c.divisions.map(d => d.map(x => x.slice(0, 60))),
-    past: (Array.isArray(c.past) ? c.past : []).filter(p => p && int(p.n, 1, 60, 0)).map(p => ({ n: p.n, division: int(p.division, 0, base.length - 1, 0), position: int(p.position, 0, 30, 0), trophies: (Array.isArray(p.trophies) ? p.trophies : []).slice(0, 12).map(t => str(t, 40)), note: str(p.note, 400) })),
+    past: (Array.isArray(c.past) ? c.past : []).filter(p => p && int(p.n, 1, 60, 0)).map(p => cleanPast(p, base.length)),
+    ...cleanSeason(c), extraTitles: (Array.isArray(c.extraTitles) ? c.extraTitles : []).slice(0, 30).map(x => str(x, 40)).filter(Boolean),
     players: cleanPlayers(c.players),
     createdAt: int(c.createdAt, 0, 1e14, Date.now())
   };
@@ -341,16 +350,18 @@ async function importBackup(file) {
     else if (how === 'over') { await dropPhotos(S.careers[k]); S.careers[k] = c; }
     else { c.id = uid(); S.careers.push(c); }
     first = first || c.id;
-    for (const p of c.players) {
-      const u = photos[from + ':' + p.id];
-      if (typeof u === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(u)) { PHOTOS[phKey(c, p)] = u; await dbSet('photo:' + phKey(c, p), u).catch(() => toast('写真の一部を保存できませんでした')); }
+    for (const id of photoIds(c)) {
+      const u = photos[from + ':' + id], key = c.id + ':' + id;
+      if (typeof u === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(u)) { PHOTOS[key] = u; await dbSet('photo:' + key, u).catch(() => toast('写真の一部を保存できませんでした')); }
     }
+    delete S.undo[c.id];
   }
   S.activeId = first; await save(); V = 'list'; render(); toast(list.length + '件のキャリアを読み込みました');
 }
 
+const photoIds = c => [...(c.players || []).map(p => p.id), ...(c.matches || []).filter(m => m.photo).map(m => 'm' + m.id)];
 async function dropPhotos(c) {
-  for (const p of c.players || []) { delete PHOTOS[phKey(c, p)]; await dbDel('photo:' + phKey(c, p)); }
+  for (const id of photoIds(c)) { delete PHOTOS[c.id + ':' + id]; await dbDel('photo:' + c.id + ':' + id); }
 }
 
 /* ---------- events ---------- */
@@ -374,6 +385,11 @@ document.addEventListener('click', async e => {
     return render(true);
   }
   if (c && await playerAct(a, v, c)) return;
+  if (c && await seasonAct(a, v, c)) return;
+  if (a === 'unseason') {
+    if (await ask('シーズン終了を取り消しますか', 'シーズンを終える前の状態に戻します。その後に入れた記録は消えます。', [['yes', '取り消す', 'line danger'], ['', 'やめる', 'primary']]) !== 'yes') return;
+    S.careers[S.careers.findIndex(x => x.id === c.id)] = S.undo[c.id]; delete S.undo[c.id]; save(); go('home'); return toast('戻しました');
+  }
   if (a === 'members') { E = { div: divIndex(c, c.club), a: null, paste: false, text: '', picked: new Set() }; return go('members'); }
   if (a === 'ediv') { E.div = +v; return render(true); }
   if (a === 'swapa') { E.a = v || null; return render(); }
@@ -392,7 +408,7 @@ document.addEventListener('click', async e => {
   if (a === 'ccurrency') { c.currency = v; save(); return render(true); }
   if (a === 'delete') {
     if (await ask('キャリアを削除しますか', c.club + ' の記録をこの端末から消します。元に戻せません。残したい場合は先にバックアップを書き出してください。', [['yes', '削除する', 'line danger'], ['', 'やめる', 'primary']]) !== 'yes') return;
-    await dropPhotos(c); delete S.drafts[c.id];
+    await dropPhotos(c); delete S.drafts[c.id]; delete S.drafts['m:' + c.id]; delete S.drafts['se:' + c.id]; delete S.undo[c.id];
     S.careers = S.careers.filter(x => x.id !== c.id); S.activeId = null; save(); V = 'list'; render(); return toast('削除しました');
   }
 });
@@ -400,6 +416,7 @@ document.addEventListener('input', e => {
   const t = e.target, c = active();
   if (t.dataset.cin) { c[t.dataset.cin] = t.value; save(); return; }
   const k = t.dataset.in; if (!k) return;
+  if (seasonInput(t, c)) return;
   if (V === 'bulk') BK[k] = t.value;
   else if (V === 'pform') {
     PF[k] = t.value; draft(c);
@@ -424,6 +441,7 @@ document.addEventListener('change', async e => {
   const file = t.files && t.files[0]; if (!file) return;
   if (k === 'import') { await importBackup(file); t.value = ''; return; }
   try {
+    if (k === 'mphoto') { MF.photoData = await shrink(file, 1200); return render(true); }
     if (k === 'pphoto') {
       const p = player(c, PID), u = await shrink(file, 1000);
       try { await dbSet('photo:' + phKey(c, p), u); } catch (_) { toast('写真を保存できませんでした'); return; }
@@ -440,7 +458,8 @@ document.addEventListener('change', async e => {
   if (saved && saved.app === 'gaffers-book') S = Object.assign(blank(), saved);
   for (const c of S.careers) {
     c.players = c.players || [];
-    for (const p of c.players) { const u = await dbGet('photo:' + phKey(c, p)); if (u) PHOTOS[phKey(c, p)] = u; }
+    for (const k of ['matches', 'transfers', 'extraClubs', 'extraComps', 'extraTitles']) c[k] = c[k] || [];
+    for (const id of photoIds(c)) { const u = await dbGet('photo:' + c.id + ':' + id); if (u) PHOTOS[c.id + ':' + id] = u; }
   }
   V = active() ? 'home' : 'list';
   render();

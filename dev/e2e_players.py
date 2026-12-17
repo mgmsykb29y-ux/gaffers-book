@@ -38,9 +38,9 @@ try:
     open('shots/face.png','wb').write(base64.b64decode(png)); g.set_input_files('[data-ch=pphoto]','shots/face.png'); g.wait_for_timeout(600); S('p04_player',True)
     # bulk
     tap('選手'); tap('まとめて登録'); g.fill('[data-in=text]','佐藤 健 GK 1 29 80\nJames O’Brien CB/RB 4 26 78\n高橋 CM/CDM 8 24 79\nマルコ CF 11 19\n名無しの人 20\n林 蓮 ST 9'); tap('読み取る'); S('p05_bulk')
-    assert g.locator('text=ポジション未選択が1人').count()==1 and g.locator('text=登録済み').count()==1
-    g.locator('[data-act=bedit]',has_text='名無し').click(); g.locator('.pitch [data-v=LB]').click(); tap('完了'); tap('人を登録する'); g.wait_for_timeout(200)
-    assert len(st()['careers'][0]['players'])==6
+    assert g.locator('text=ポジション未選択が1人').count()==1 and g.locator('.upd').count()==1
+    g.locator('[data-act=bedit]',has_text='名無し').click(); g.locator('.pitch [data-v=LB]').click(); tap('完了'); tap('更新する'); g.wait_for_timeout(200)
+    assert len(st()['careers'][0]['players'])==6 and st()['careers'][0]['players'][0]['subs']==['LW'] and st()['careers'][0]['players'][0]['ovr']==84
     S('p06_list',True); tap('能力'); S('p07_attr'); tap('情報'); g.locator('[data-act=pgroup][data-v=DF]').click(); g.locator('[data-act=ppos][data-v=RB]').click(); assert g.locator('.pcard').count()==1
     g.locator('[data-act=pgroup][data-v=""]').click(); tap('今季の成績'); tap('並べ替え'); wheel(1); S('p08_sorted')
     g.locator('.pcard',has_text='佐藤').click(); tap('成績を入力'); assert g.locator('[data-v=cs]').count()>0; tap('戻る')

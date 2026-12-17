@@ -51,6 +51,7 @@ function wheel(o) {
     const draw = () => {
       const l = opts();
       d.innerHTML = `<div class="sheet-head"><button type="button" data-w="close">閉じる</button><h3>${esc(o.title)}</h3>${o.list ? `<button type="button" data-w="edit">${edit ? '戻る' : '追加/編集'}</button>` : o.manual ? `<button type="button" data-w="manual">${manual ? 'ドラム' : '手入力'}</button>` : '<span></span>'}</div>
+      ${o.tabs ? `<div class="seg">${o.tabs.map(([v, l]) => `<button type="button" data-w="tab" data-v="${v}" aria-pressed="${o.tab === v}">${l}</button>`).join('')}</div>` : ''}
       ${manual ? `<div class="manual"><span>${esc(o.manual)}</span><input class="field" inputmode="decimal" data-w="num" value="${o.value ?? ''}" placeholder="42.75" aria-label="${esc(o.title)}"><span>M</span></div><p class="mu">百万単位。42.75 は 4275万</p>`
         : edit ? `<div class="row"><input class="field" data-w="new" maxlength="20" placeholder="新しい名前" aria-label="追加する名前"><button type="button" class="line" data-w="add">追加</button></div>
         <div class="edit-list">${o.list().map(x => `<div class="row"><span>${esc(x)}</span><button type="button" class="line danger" data-w="del" data-v="${esc(x)}" aria-label="${esc(x)}を削除">×</button></div>`).join('')}</div>`
@@ -64,6 +65,7 @@ function wheel(o) {
       const k = b.dataset.w;
       if (k === 'close') d.close();
       else if (k === 'item') d.querySelector('.wheel').scrollTo({ top: b.dataset.i * 44, behavior: 'smooth' }), o.value = opts()[b.dataset.i][0];
+      else if (k === 'tab') { o.tab = b.dataset.v; draw(); }
       else if (k === 'manual') { manual = !manual; draw(); }
       else if (k === 'edit') { edit = !edit; draw(); }
       else if (k === 'add') { const v = d.querySelector('[data-w=new]').value.trim(); if (v) { o.add(v); o.value = v; edit = false; draw(); } }
@@ -98,7 +100,7 @@ const fieldValue = () => ({ num: PF.num, age: PF.age, height: PF.height, ovr: PF
 
 /* ---------- 名鑑 ---------- */
 function vPlayers(c) {
-  const all = c.players, avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const all = c.players.filter(inSquad), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const ages = all.map(p => ageOf(c, p)).filter(x => x != null), ovrs = all.map(p => p.ovr).filter(x => x != null);
   const total = Math.round(all.reduce((a, p) => a + (valueAt(p, c.season) || 0), 0) * 10) / 10;
   const n = c.season;
@@ -133,6 +135,7 @@ function vPlayers(c) {
   <button class="line row" data-act="psort"><span class="mu">並べ替え</span><span>${SORTS.find(x => x[0] === PL.sort)[1]}　▾</span></button>
   ${listHtml || '<p class="mu">当てはまる選手がいません。</p>'}`
     : '<div class="box"><p>まだ選手がいません。1人ずつ追加するか、「まとめて登録」で1行に1人ずつ書いて一度に登録します。</p></div>'}
+  ${c.players.some(p => !inSquad(p)) ? `${sec('クラブを離れた選手', 'レンタル中も含む')}<div class="list">${c.players.filter(p => !inSquad(p)).map(p => `<button data-act="popen" data-v="${esc(p.id)}"><span>${esc(p.name)}</span><span class="mu">${p.away ? 'レンタル中' : esc(seasonLabel(c.ver, p.left.season) + ' ' + p.left.type)}</span></button>`).join('')}</div>` : ''}
   </main>`;
 }
 
@@ -169,6 +172,7 @@ function vPlayer(c) {
   ${sec('能力')}<div class="box">${p.attrs.some(x => x != null) ? radar(p) : '<p class="mu">「編集」で能力6項目を入れると、レーダーが出ます。</p>'}</div>
   ${sec('市場価値の推移')}<div class="box">${valueChart(c, p)}</div>
   ${seasons.length ? `${sec('シーズン別成績')}<div class="table"><div class="th"><span>シーズン</span><span>出場</span><span>得点</span><span>A</span><span>評価</span></div>${seasons.map(n => tr(seasonLabel(c.ver, n), p.stats[n], p.stats[n].rating != null ? p.stats[n].rating.toFixed(1) : '―')).join('')}${tr('通算', sum, sum.rn ? (sum.r / sum.rn).toFixed(1) : '―')}</div>` : ''}
+  ${c.transfers.some(t => t.pid === p.id) ? `${sec('移籍歴')}<div class="list">${c.transfers.filter(t => t.pid === p.id).map(t => `<div><span class="mu">${seasonLabel(c.ver, t.season)}</span><span>${t.kind === 'in' ? '加入' : '退団'}（${esc(t.type)}）${esc(t.club)}</span><b>${t.fee != null ? money(c, t.fee) : ''}</b></div>`).join('')}</div>` : ''}
   <button class="line danger" data-act="pdelete">この選手を削除</button></main>`;
 }
 
@@ -202,7 +206,7 @@ function vPlayerForm(c) {
 }
 function commitPlayer(c) {
   const f = PF, old = f.id ? player(c, f.id) : null;
-  const p = old || { id: uid(), values: {}, stats: {}, posY: 25 };
+  const p = old || { id: uid(), values: {}, stats: {}, posY: 25, left: null, away: false };
   Object.assign(p, { name: f.name.trim(), pos: f.pos, subs: f.subs, num: f.num, age: f.age, ageSeason: c.season, nat: f.nat, height: f.height, foot: f.foot, ovr: f.ovr, fee: f.fee, attrs: f.attrs, captain: f.captain, legend: f.legend, loan: f.loan });
   if (f.value != null) p.values[c.season] = f.value;
   else if (valueAt(p, c.season) != null) delete p.values[c.season];
@@ -228,39 +232,80 @@ function statsForm(c, p, n) { return { season: n, data: { ...statOf(p, n) }, val
 /* ---------- まとめて登録 ---------- */
 const POS_ALIAS = { CF: 'ST', RWB: 'RB', LWB: 'LB' };
 const ROLE_WORDS = ['チームの要', '主力選手', 'サブ要員', '今後に期待']; // スカッド画面の「役割」は名前に含めない
-/* 1行1人。ポジションと数字はどこにあってもよく、数字は「背番号 → 年齢 → OVR」の順 */
-function parseLine(line) {
+const FLAG_WORDS = { キャプテン: 'captain', レジェンド: 'legend', レンタル: 'loan' };
+const STAT_WORDS = { 出場: 'apps', 得点: 'goals', アシスト: 'assists', 無失点: 'cs', 評価: 'rating' };
+/* 1行1人。名前とポジションのほかは任意。数字だけのものは「背番号 → 年齢 → OVR」の順、
+   それ以外は「172cm」「右利き」「価値€42M」のように形や言葉で見分けるので順番は自由 */
+function parseLine(line, nations = NATIONS) {
   const tokens = line.normalize('NFKC').replace(/[,、|]/g, ' ').trim().split(/\s+/).filter(Boolean);
-  const found = [], ns = [], name = [];
+  const found = [], ns = [], name = [], x = { stats: {} };
+  const amount = (n, unit) => Math.round((unit === 'K' || unit === 'k' ? +n / 1000 : +n) * 100) / 100;
   for (const t of tokens) {
-    const ps = t.toUpperCase().split('/').map(x => POS_ALIAS[x] || x);
+    const ps = t.toUpperCase().split('/').map(q => POS_ALIAS[q] || q);
+    let m;
     if (ROLE_WORDS.includes(t)) continue;
-    else if (ps.every(x => POS.includes(x))) found.push(...ps);
-    else if (/^\d{1,2}(歳)?$/.test(t)) ns.push(parseInt(t, 10));
+    else if (ps.every(q => POS.includes(q))) found.push(...ps);
+    else if (/^\d{1,2}$/.test(t)) ns.push(+t);
+    else if ((m = t.match(/^(\d{2})歳$/))) x.age = +m[1];
+    else if ((m = t.match(/^OVR:?(\d{2})$/i))) x.ovr = +m[1];
+    else if ((m = t.match(/^(?:#|No\.?)(\d{1,2})$/i))) x.num = +m[1];
+    else if ((m = t.match(/^(\d{3})cm$/i))) x.height = +m[1];
+    else if (/^\d{2,3}kg$/i.test(t)) continue;
+    else if ((m = t.match(/^(?:利き足:?([右左両])足?|([右左両])利き)$/))) x.foot = m[1] || m[2];
+    else if ((m = t.match(/^国籍:?(.+)$/))) x.nat = m[1].slice(0, 20);
+    else if (nations.includes(t)) x.nat = t;
+    else if ((m = t.match(/^移籍金:?[€£¥]?(\d+(?:\.\d+)?)([MmKk]?)$/))) x.fee = amount(m[1], m[2]);
+    else if ((m = t.match(/^(?:市場価値|価値):?[€£¥]?(\d+(?:\.\d+)?)([MmKk]?)$/)) || (m = t.match(/^[€£¥](\d+(?:\.\d+)?)([MmKk]?)$/))) x.value = amount(m[1], m[2]);
+    else if ((m = t.match(/^能力:?((?:\d{1,2}\/){5}\d{1,2})$/))) x.attrs = m[1].split('/').map(Number);
+    else if ((m = t.match(/^(出場|得点|アシスト|無失点|評価):?(\d+(?:\.\d+)?)$/))) x.stats[STAT_WORDS[m[1]]] = m[1] === '評価' ? Math.min(10, +m[2]) : Math.min(200, Math.round(+m[2]));
+    else if (FLAG_WORDS[t]) x[FLAG_WORDS[t]] = true;
     else name.push(t);
   }
-  /* 数字が2つで後ろが46以上なら、年齢ではなくOVR */
-  if (ns.length === 2 && ns[1] > 45) ns.splice(1, 0, null);
-  const uniq = [...new Set(found)], [num = null, age = null, ovr = null] = ns;
-  return { name: name.join(' ').slice(0, 30), pos: uniq[0] || '', subs: uniq.slice(1), num: num >= 1 ? num : null, age: age >= 15 && age <= 45 ? age : null, ovr: ovr >= 40 ? ovr : null };
+  /* 言葉で指定された分は、数字の順番から抜く。数字が2つで後ろが46以上なら、年齢ではなくOVR */
+  const slots = ['num', 'age', 'ovr'].filter(k => x[k] == null);
+  if (slots.join() === 'num,age,ovr' && ns.length === 2 && ns[1] > 45) slots.splice(1, 1);
+  slots.forEach((k, i) => { if (ns[i] != null) x[k] = ns[i]; });
+  const uniq = [...new Set(found)];
+  const inside = (v, lo, hi) => v >= lo && v <= hi ? v : null;
+  return { ...x, name: name.join(' ').slice(0, 30), pos: uniq[0] || '', subs: uniq.slice(1), num: inside(x.num, 1, 99), age: inside(x.age, 15, 45), ovr: inside(x.ovr, 40, 99), height: inside(x.height, 140, 230) };
 }
 function parseBulk(c, text) {
-  const seen = new Set(c.players.map(p => p.name));
-  return text.split(/\n/).map(parseLine).filter(x => x.name).map(x => { const dup = seen.has(x.name); seen.add(x.name); return { ...x, dup }; });
+  const seen = new Set();
+  return text.split(/\n/).map(l => parseLine(l, S.nations)).filter(r => r.name).map(r => {
+    const old = c.players.find(p => p.name === r.name), dup = seen.has(r.name); seen.add(r.name);
+    return { ...r, dup, update: old ? old.id : '' };
+  });
 }
+/* 書いてある項目だけを入れる。登録済みの選手は上書き（書いていない項目はそのまま） */
+function commitRow(c, r) {
+  const old = r.update && player(c, r.update);
+  PF = old ? editForm(c, old) : newPlayer();
+  for (const k of ['num', 'age', 'ovr', 'height', 'foot', 'nat', 'value', 'fee', 'attrs', 'captain', 'legend', 'loan']) if (r[k] != null) PF[k] = r[k];
+  PF.name = r.name;
+  if (r.pos) PF.pos = r.pos;
+  if (r.subs.length) PF.subs = r.subs;
+  PF.subs = PF.subs.filter(q => q !== PF.pos);
+  if (r.nat && !S.nations.includes(r.nat)) S.nations.push(r.nat);
+  const p = commitPlayer(c);
+  if (Object.keys(r.stats).length) p.stats[c.season] = { ...statOf(p, c.season), ...r.stats };
+  return p;
+}
+const extras = r => [r.age != null ? r.age + '歳' : '', r.ovr != null ? 'OVR ' + r.ovr : '', r.nat || '', r.height ? r.height + 'cm' : '', r.foot ? r.foot + '利き' : '', r.value != null ? '価値' + r.value + 'M' : '', r.fee != null ? '移籍金' + r.fee + 'M' : '', r.attrs ? '能力' : '', Object.keys(r.stats).length ? '成績' : '', r.captain ? '©️' : '', r.legend ? '⭐' : '', r.loan ? '🔄' : ''].filter(Boolean).join('　');
+
 function vBulk(c) {
-  const rows = BK.rows, ok = rows ? rows.filter(r => !r.dup) : [], miss = ok.filter(r => !r.pos).length;
+  const rows = BK.rows, ok = rows ? rows.filter(r => !r.dup) : [], miss = ok.filter(r => !r.pos && !r.update).length, ups = ok.filter(r => r.update).length;
   let body;
   if (BK.edit != null) {
     const r = rows[BK.edit];
     body = `<div class="box hi"><b>${esc(r.name)}</b> のポジション</div>${seg('bmode', [['main', 'メインを選ぶ'], ['sub', 'サブを選ぶ']], BK.mode)}${pitch(r.pos, r.subs, 'bpick')}<button class="primary" data-act="bclose">完了</button><button class="line danger" data-act="bremove">この行を外す</button>`;
   } else if (rows) {
     body = `${sec(ok.length + '人を読み取りました', 'タップでポジション変更')}
-    <div class="list">${rows.map((r, i) => `<button data-act="bedit" data-v="${i}" ${r.dup ? 'disabled' : ''}><span><b>${r.num ?? '―'}</b>　${esc(r.name)}　<span class="mu">${[r.age != null ? r.age + '歳' : '', r.ovr != null ? 'OVR ' + r.ovr : ''].filter(Boolean).join('　')}</span></span><span class="${r.pos ? '' : 'warn'}">${r.dup ? '登録済み' : r.pos ? [r.pos, ...r.subs].join('/') : '要選択'}</span></button>`).join('')}</div>
-    <button class="primary" data-act="bsave" ${ok.length && !miss ? '' : 'disabled'}>${!ok.length ? '登録する選手がいません' : miss ? 'ポジション未選択が' + miss + '人います' : ok.length + '人を登録する'}</button>
+    <div class="list">${rows.map((r, i) => `<button data-act="bedit" data-v="${i}" ${r.dup ? 'disabled' : ''}><span><b>${r.num ?? '―'}</b>　${esc(r.name)}${r.update ? ' <i class="upd">更新</i>' : ''}<br><span class="mu">${esc(extras(r))}</span></span><span class="${r.pos || r.update ? '' : 'warn'}">${r.dup ? '重複' : r.pos ? [r.pos, ...r.subs].join('/') : r.update ? '' : '要選択'}</span></button>`).join('')}</div>
+    <button class="primary" data-act="bsave" ${ok.length && !miss ? '' : 'disabled'}>${!ok.length ? '登録する選手がいません' : miss ? 'ポジション未選択が' + miss + '人います' : [ok.length - ups ? (ok.length - ups) + '人を登録' : '', ups ? ups + '人を更新' : ''].filter(Boolean).join('・') + 'する'}</button>
     <button class="line" data-act="bback">文字を直す</button>`;
   } else {
-    body = `<p>1行に1人、<b>名前 ポジション 背番号 年齢 OVR</b> の順に書きます。後ろの数字は省略できます。サブは「ST/LW」のように書きます。</p>
+    body = `<p>1行に1人、<b>名前 ポジション 背番号 年齢 OVR</b> の順に書きます。後ろの数字は省略できます。サブは「ST/LW」のように書きます。登録済みの選手は、書いた項目だけ更新します。</p>
+    <details class="box"><summary>足せる情報（どれも任意・順番は自由）</summary><p class="mu">172cm／右利き／スペイン（または 国籍:◯◯）／価値€42M／移籍金€30M／能力86/84/72/83/38/70／出場24 得点17 アシスト6 評価7.9 無失点10／キャプテン・レジェンド・レンタル</p></details>
     <textarea class="field" data-in="text" placeholder="例）&#10;林 蓮 ST/LW 9 21 84&#10;佐藤 GK 1 29" aria-label="選手の一覧" style="min-height:220px">${esc(BK.text)}</textarea>
     <p class="mu">写真の文字を長押しでコピーして貼り付けてもOKです。読み取った後に、一覧で確認してから登録します。</p>
     <button class="primary" data-act="bread">読み取る</button>`;
@@ -313,7 +358,7 @@ async function playerAct(a, v, c) {
   else if (a === 'pnophoto') { const p = player(c, PID); delete PHOTOS[phKey(c, p)]; await dbDel('photo:' + phKey(c, p)); save(); render(true); }
   else if (a === 'pdelete') {
     const p = player(c, PID);
-    if (await ask('選手を削除しますか', p.name + ' の記録と写真を消します。退団の記録は第3段階の「移籍」で作るので、登録の間違いを消す時に使ってください。', [['yes', '削除する', 'line danger'], ['', 'やめる', 'primary']]) !== 'yes') return true;
+    if (await ask('選手を削除しますか', p.name + ' の記録と写真を消します。退団した選手は消さずに「移籍」タブで記録してください。これは登録の間違いを消すためのものです。', [['yes', '削除する', 'line danger'], ['', 'やめる', 'primary']]) !== 'yes') return true;
     c.players = c.players.filter(x => x !== p); delete PHOTOS[phKey(c, p)]; await dbDel('photo:' + phKey(c, p)); save(); go('players'); toast('削除しました');
   }
   else if (a === 'stats') { SF = statsForm(c, player(c, PID), c.season); go('pstats'); }
@@ -341,8 +386,8 @@ async function playerAct(a, v, c) {
   else if (a === 'bclose') { BK.edit = null; render(); }
   else if (a === 'bremove') { BK.rows.splice(BK.edit, 1); BK.edit = null; if (!BK.rows.length) BK.rows = null; render(); }
   else if (a === 'bsave') {
-    const added = BK.rows.filter(r => !r.dup && r.pos).map(r => { PF = { ...newPlayer(), ...r }; delete PF.dup; return commitPlayer(c); });
-    PF = null; save(); BK = null; go('players'); toast(added.length + '人を登録しました');
+    const done = BK.rows.filter(r => !r.dup && (r.pos || r.update)).map(r => commitRow(c, r));
+    PF = null; save(); BK = null; go('players'); toast(done.length + '人を保存しました');
   }
   else return false;
   return true;
