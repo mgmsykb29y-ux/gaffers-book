@@ -227,16 +227,20 @@ function statsForm(c, p, n) { return { season: n, data: { ...statOf(p, n) }, val
 
 /* ---------- まとめて登録 ---------- */
 const POS_ALIAS = { CF: 'ST', RWB: 'RB', LWB: 'LB' };
+const ROLE_WORDS = ['チームの要', '主力選手', 'サブ要員', '今後に期待']; // スカッド画面の「役割」は名前に含めない
 /* 1行1人。ポジションと数字はどこにあってもよく、数字は「背番号 → 年齢 → OVR」の順 */
 function parseLine(line) {
   const tokens = line.normalize('NFKC').replace(/[,、|]/g, ' ').trim().split(/\s+/).filter(Boolean);
   const found = [], ns = [], name = [];
   for (const t of tokens) {
     const ps = t.toUpperCase().split('/').map(x => POS_ALIAS[x] || x);
-    if (ps.every(x => POS.includes(x))) found.push(...ps);
+    if (ROLE_WORDS.includes(t)) continue;
+    else if (ps.every(x => POS.includes(x))) found.push(...ps);
     else if (/^\d{1,2}(歳)?$/.test(t)) ns.push(parseInt(t, 10));
     else name.push(t);
   }
+  /* 数字が2つで後ろが46以上なら、年齢ではなくOVR */
+  if (ns.length === 2 && ns[1] > 45) ns.splice(1, 0, null);
   const uniq = [...new Set(found)], [num = null, age = null, ovr = null] = ns;
   return { name: name.join(' ').slice(0, 30), pos: uniq[0] || '', subs: uniq.slice(1), num: num >= 1 ? num : null, age: age >= 15 && age <= 45 ? age : null, ovr: ovr >= 40 ? ovr : null };
 }
