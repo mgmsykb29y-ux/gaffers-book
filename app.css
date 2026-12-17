@@ -215,3 +215,4 @@ figure{margin:0;min-width:0}
 .preview{width:100%;aspect-ratio:4/5;display:block;border-radius:3px}
 .preview.wait{display:flex;align-items:center;justify-content:center;border:1px solid var(--hair);color:var(--mu)}
 .box a{color:var(--gold)}
+.readonly{display:flex;flex-direction:column;gap:12px}.readonly [data-act="pedit"],.readonly [data-act="nw_season"],.readonly [data-act="hs_totals"],.readonly .chapter .row.two{display:none}.readonly .match,.readonly .hall button,.readonly .list>button{pointer-events:none}

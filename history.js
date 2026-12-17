@@ -109,14 +109,15 @@ function transferNews(c) {
 /* 次のシーズンにいるディビジョン（わからなければ null） */
 function nextDivision(c, p) {
   const next = c.past.find(x => x.n === p.n + 1);
-  return next ? next.division : p.n === c.season - 1 ? divIndex(c, c.club) : null;
+  return next ? next.division : p.n === c.season - 1 || (c.ended && p.n === c.season) ? divIndex(c, c.club) : null;
 }
 function seasonNews(c) {
   const out = [], add = (season, phase, o) => out.push({ season, phase, at: 0, cat: 'season', special: false, ...o });
-  const first = Math.min(c.season, ...c.past.map(p => p.n), ...c.matches.map(m => m.season), ...c.transfers.map(t => t.season));
-  add(first, 0, { key: 'mg', scene: 'manager', kicker: '監督就任', title: headline('manager', c.id, { manager: c.manager || '新監督', club: c.club }), body: `${c.manager || '新しい監督'}が${c.club}の指揮を執る。${seasonLabel(c.ver, first)}シーズンから、ここに歴史を刻んでいく。` });
-  for (let n = 1; n <= c.season; n++) {
-    if (!seasonMatches(c, n).length && n !== c.season) continue;
+  const first = c.since || Math.min(c.season, ...c.past.map(p => p.n), ...c.matches.map(m => m.season), ...c.transfers.map(t => t.season));
+  add(first, 0, { key: 'mg', scene: 'manager', kicker: '監督就任', title: headline('manager', c.id, { manager: c.manager || '新監督', club: c.club }), body: `${c.manager || '新しい監督'}が${c.club}の指揮を執る。${seasonLabel(c.ver, first)}シーズン${c.midway ? 'の途中' : ''}から、ここに歴史を刻んでいく。` });
+  for (let n = firstSeason(c); n <= c.season; n++) {
+    if (!seasonMatches(c, n).length && (n !== c.season || c.ended)) continue;
+    if (c.midway && n === c.since) continue; // 途中就任の年に開幕の記事は出さない
     const key = 'op:' + n, p = c.past.find(x => x.n === n), div = p ? p.division : divIndex(c, c.club);
     add(n, 0.5, { key, scene: 'opening', kicker: '開幕', title: headline('opening', key, { club: c.club, season: seasonLabel(c.ver, n) }), body: `${c.club}の${seasonLabel(c.ver, n)}シーズンが始まる。戦いの舞台は${divName(c, div)}。` });
   }
@@ -144,16 +145,17 @@ const diaryNews = c => (c.diary || []).map(d => ({ key: 'd:' + d.id, season: d.s
 
 /* 新しい順。hidden も含める場合は all=true */
 function newsList(c, all) {
-  const edits = c.newsEdit || {};
-  return [...seasonNews(c), ...nationalNews(c), ...transferNews(c), ...matchNews(c), ...diaryNews(c)]
-    .map(n => { const e = edits[n.key]; return e ? { ...n, title: e.title || n.title, body: e.body || n.body, hidden: !!e.hide, edited: !!(e.title || e.body) } : n; })
-    .filter(n => all || !n.hidden)
-    .sort((a, b) => b.season - a.season || b.phase - a.phase || b.at - a.at);
+  const apply = edits => n => { const e = edits[n.key]; return e ? { ...n, title: e.title || n.title, body: e.body || n.body, hidden: !!e.hide, edited: !!(e.title || e.body) } : n; };
+  const itemsOf = x => [...seasonNews(x), ...nationalNews(x), ...transferNews(x), ...matchNews(x), ...diaryNews(x)];
+  const old = (c.former || []).flatMap((_, i) => { const x = stintView(c, i); return itemsOf(x).map(apply(x.newsEdit)).map(n => ({ ...n, stint: i, former: true, artKey: n.key, key: 'f' + i + ':' + n.key, kicker: x.club + '　' + n.kicker, ref: null, trophy: null })); });
+  const now = itemsOf(c).map(n => ({ ...n, stint: (c.former || []).length }));
+  return [...old, ...now].map(apply(c.newsEdit || {})).filter(n => all || !n.hidden)
+    .sort((a, b) => b.season - a.season || b.stint - a.stint || b.phase - a.phase || b.at - a.at);
 }
 function newsImage(c, n) {
   if (n.photo && PHOTOS[n.photo]) return PHOTOS[n.photo];
   if (n.player && PHOTOS[c.id + ':' + n.player]) return PHOTOS[c.id + ':' + n.player];
-  return n.scene ? sceneArt(n.scene, n.key) : '';
+  return n.scene ? sceneArt(n.scene, n.artKey || n.key) : '';
 }
 const newsLead = (c, n) => `<button class="lead ${n.special ? 'gala' : ''}" data-act="nw_open" data-v="${esc(n.key)}">${newsImage(c, n) ? `<img src="${esc(newsImage(c, n))}" alt="" loading="lazy">` : ''}<span class="kick">${esc(seasonLabel(c.ver, n.season))}　${esc(n.kicker)}</span><span class="headline">${esc(n.title)}</span></button>`;
 const newsRow = (c, n) => `<button class="nrow ${n.special ? 'gala' : ''}" data-act="nw_open" data-v="${esc(n.key)}">${newsImage(c, n) ? `<img src="${esc(newsImage(c, n))}" alt="" loading="lazy">` : '<span class="pen">日記</span>'}<span><span class="kick">${esc(n.kicker)}</span><span class="headline">${esc(n.title)}</span></span></button>`;
@@ -181,7 +183,7 @@ function vArticle(c) {
   ${n.note ? `<blockquote><small>監督のメモ</small>${esc(n.note)}</blockquote>` : ''}</article>
   ${n.ref && n.ref[0] === 'match' ? `<button class="primary" data-act="cd_open" data-v="match:${esc(n.ref[1])}">この試合を画像にする</button>` : n.ref && n.ref[0] === 'transfer' ? `<button class="primary" data-act="cd_open" data-v="transfer:${esc(n.ref[1])}">移籍発表の画像にする</button>` : n.trophy ? `<button class="primary" data-act="cd_open" data-v="trophy:${esc(n.key.slice(3))}">トロフィーの画像にする</button>` : ''}
   ${n.ref && n.ref[0] === 'match' ? `<button class="line gold" data-act="mx_open" data-v="${esc(n.ref[1])}">この試合の記録を開く</button>` : ''}
-  ${n.cat === 'diary' ? `<button class="line gold" data-act="nw_dedit" data-v="${esc(n.ref[1])}">日記を直す</button>`
+  ${n.cat === 'diary' && !n.former ? `<button class="line gold" data-act="nw_dedit" data-v="${esc(n.ref[1])}">日記を直す</button>`
     : `<div class="row two"><button class="line" data-act="nw_edit">記事を書き直す</button><button class="line" data-act="nw_hide">この記事を隠す</button></div>${n.edited ? '<button class="line" data-act="nw_reset">自動の文章に戻す</button>' : ''}`}</main>`;
 }
 
@@ -205,7 +207,7 @@ function formDots(list) {
 function vHome(c) {
   const i = divIndex(c, c.club), stale = S.changedAt > S.lastBackup, rank = myRank(c);
   const list = seasonMatches(c, c.season), r = record(list), last = list[list.length - 1];
-  const titles = c.past.reduce((a, p) => a + p.trophies.length, 0);
+  const titles = [c, ...(c.former || [])].reduce((a, x) => a + x.past.reduce((b, p) => b + p.trophies.length, 0), 0);
   const news = newsList(c);
   return `<main>${hero('head-home', c.ver + '・' + seasonLabel(c.ver, c.season), c.club, 'list')}
   <div class="row"><span class="row">${badge(c)}<span><b>${esc(c.manager || '監督名は未入力')}</b><br><span class="mu">${esc(COUNTRIES[c.country])}　${esc(divName(c, i))}</span></span></span><button class="line" data-act="go" data-v="settings">設定</button></div>
@@ -221,6 +223,7 @@ function vHome(c) {
   <button class="line row" data-act="go" data-v="players"><span>選手名鑑</span><span>${c.players.filter(inSquad).length}人　›</span></button>
   <button class="line row" data-act="members"><span>ディビジョンの顔ぶれ</span><span>${c.divisions[i].length}クラブ　›</span></button>
   <button class="line row" data-act="cd_open"><span>画像にして友達に見せる</span><span>›</span></button>
+  <button class="line row" data-act="mv_start"><span>監督の移籍（別のクラブへ）</span><span>›</span></button>
   <button class="line row gold" data-act="se_start"><span>シーズンを終える</span><span>${S.drafts['se:' + c.id] ? '入力の続き　›' : '›'}</span></button>
   ${stale && !window.TRIAL ? `<div class="box hi"><b>${S.lastBackup ? '前回のバックアップの後に変更があります' : 'まだバックアップがありません'}</b><p class="mu">ファイルに書き出しておくと、消えても戻せます。</p><button class="primary" data-act="export">バックアップを書き出す</button></div>` : ''}
   </main>`;
@@ -229,11 +232,11 @@ function vHome(c) {
 /* ---------- クラブ史の集計 ---------- */
 /* シーズンごとの成績。入力した通算を正とし、なければ試合の記録から数える */
 function seasonInfo(c, n) {
-  const p = c.past.find(x => x.n === n), list = seasonMatches(c, n), r = record(list), cur = n === c.season;
+  const p = c.past.find(x => x.n === n), list = seasonMatches(c, n), r = record(list), cur = n === c.season && !c.ended;
   const manual = p && p.w != null;
   return { n, p, cur, list, division: p ? p.division : cur ? divIndex(c, c.club) : null, position: p ? p.position : cur ? myRank(c) : 0, trophies: p ? p.trophies : [], w: manual ? p.w : r.w, d: manual ? p.d : r.d, l: manual ? p.l : r.l, gf: manual ? p.gf : r.gf, ga: manual ? p.ga : r.ga };
 }
-const allSeasons = c => Array.from({ length: c.season }, (_, i) => seasonInfo(c, i + 1));
+const allSeasons = c => Array.from({ length: c.season - firstSeason(c) + 1 }, (_, i) => seasonInfo(c, firstSeason(c) + i));
 function playerSeason(c, p, n) {
   const s = p.stats[n];
   if (s) return s;
@@ -267,6 +270,7 @@ const AWARD_ART = [['mvp', '最優秀選手', 'mvp'], ['top', '得点王', 'scor
 
 function chapterTitle(c, s) {
   if (s.cur) return '今、書いている章';
+  if (c.ended && !s.p) return 'ここで別れた章';
   if (!s.p || !(s.position || s.trophies.length || s.p.w != null)) return 'まだ書かれていない章';
   const to = nextDivision(c, s.p);
   if (s.trophies.length >= 2) return s.trophies.length + '冠の輝き';
@@ -353,14 +357,15 @@ function clubRecords(c) {
 }
 function autoTotals(seasons) { return seasons.reduce((a, s) => { for (const k of ['w', 'd', 'l', 'gf', 'ga']) a[k] += s[k] || 0; return a; }, { w: 0, d: 0, l: 0, gf: 0, ga: 0 }); }
 function dataTab(c) {
-  const seasons = allSeasons(c), a = autoTotals(seasons), adj = c.mgrAdj || { w: 0, d: 0, l: 0 };
+  const seasons = allSeasons(c), a = autoTotals(careerStints(c).flatMap(allSeasons)), adj = c.mgrAdj || { w: 0, d: 0, l: 0 };
   const w = Math.max(0, a.w + adj.w), d = Math.max(0, a.d + adj.d), l = Math.max(0, a.l + adj.l), games = w + d + l;
   const totals = playerTotals(c), records = clubRecords(c);
   const spent = c.transfers.filter(t => t.kind === 'in').reduce((x, t) => x + (t.fee || 0), 0), sold = c.transfers.filter(t => t.kind === 'out').reduce((x, t) => x + (t.fee || 0), 0);
-  return `${sec('監督通算', esc(c.manager || ''))}
+  return `${sec(c.ended ? 'このクラブでの通算' : '監督通算', c.manager || '')}
   <div class="stats four"><div><div class="num">${games}</div><div class="mu">試合</div></div><div><div class="num">${w}</div><div class="mu">勝</div></div><div><div class="num">${d}</div><div class="mu">分</div></div><div><div class="num">${l}</div><div class="mu">負</div></div></div>
   <div class="stats"><div><div class="num">${games ? Math.round(w / games * 100) : 0}<small>%</small></div><div class="mu">勝率</div></div><div><div class="num">${a.gf}</div><div class="mu">得点</div></div><div><div class="num">${a.ga}</div><div class="mu">失点</div></div></div>
   <button class="line" data-act="hs_totals">通算の勝敗を手で直す</button>
+  ${careerList(c)}
   ${sec('順位の推移')}${rankChart(c, seasons)}
   ${sec('シーズン一覧')}
   <div class="table seasons"><div class="th"><span>シーズン</span><span>順位</span><span>勝</span><span>分</span><span>負</span></div>${[...seasons].reverse().map(s => `<div><span>${seasonLabel(c.ver, s.n)}<small>${esc(s.division != null ? divName(c, s.division) : '')}</small></span><span>${s.position || '―'}</span><span>${s.w}</span><span>${s.d}</span><span>${s.l}</span></div>`).join('')}</div>
@@ -385,8 +390,11 @@ function vPast(c) {
     <button class="line" data-act="pcancel">やめる</button>`;
 }
 function vHistory(c) {
-  const body = P ? vPast(c) : `<div class="more"><button class="line gold" data-act="cd_open">画像にする</button><button class="line" data-act="bx_open">ベスト11</button><button class="line" data-act="pc_open">選手の比較</button><button class="line" data-act="go" data-v="national">代表監督</button></div>
-  ${seg('hs_tab', [['story', '物語'], ['trophy', 'トロフィー室'], ['data', 'データ']], HT)}${HT === 'story' ? storyTab(c) : HT === 'trophy' ? trophyTab(c) : dataTab(c)}`;
+  const old = HC != null && c.former && c.former[HC] ? stintView(c, HC) : null, x = old || c;
+  const tabs = () => `${seg('hs_tab', [['story', '物語'], ['trophy', 'トロフィー室'], ['data', 'データ']], HT)}${HT === 'story' ? storyTab(x) : HT === 'trophy' ? trophyTab(x) : dataTab(x)}`;
+  const picker = c.former && c.former.length ? `<div class="picks one">${pickBtn('hs_club', '', 'クラブ', x.club + (old ? '' : '（今）'))}</div>` : '';
+  const body = P ? vPast(c) : old ? `${picker}<div class="readonly">${tabs()}</div>`
+    : `<div class="more"><button class="line gold" data-act="cd_open">画像にする</button><button class="line" data-act="bx_open">ベスト11</button><button class="line" data-act="pc_open">選手の比較</button><button class="line" data-act="go" data-v="national">代表監督</button></div>${picker}${tabs()}`;
   return `<main>${hero('head-hist', 'CLUB HISTORY', 'クラブ史')}${body}</main>`;
 }
 
@@ -418,7 +426,7 @@ async function historyAct(a, v, c) {
   }
   else if (a === 'hs_tab') { HT = v; render(true); }
   else if (a === 'hs_totals') {
-    const auto = autoTotals(allSeasons(c)), adj = { w: 0, d: 0, l: 0, ...c.mgrAdj };
+    const auto = autoTotals(careerStints(c).flatMap(allSeasons)), adj = { w: 0, d: 0, l: 0, ...c.mgrAdj };
     for (const [k, label] of [['w', '通算の勝ち'], ['d', '通算の引き分け'], ['l', '通算の負け']]) {
       const r = await wheel({ title: label + '（自動 ' + auto[k] + '）', options: () => range(0, 2000).map(x => [x, String(x)]), value: Math.max(0, auto[k] + adj[k]) });
       if (r === undefined) break;

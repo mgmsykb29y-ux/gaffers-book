@@ -282,7 +282,7 @@ async function finishAct(a, v, c) {
   else if (a === 'cd_item') { const items = cardItems(c, CD.type); const r = await wheel({ title: '内容', options: () => items.map(x => [x[0], x[1]]), value: CD.id }); if (r !== undefined) { CD.id = r; await buildCard(c); } }
   else if (a === 'cd_save') await shareCard(c);
   else if (a === 'bx_open') { BX = c.season; go('best'); }
-  else if (a === 'bx_season') { const r = await wheel({ title: 'シーズン', options: () => range(1, c.season).map(n => [n, seasonLabel(c.ver, n)]), value: BX }); if (r !== undefined) { BX = r; render(true); } }
+  else if (a === 'bx_season') { const r = await wheel({ title: 'シーズン', options: () => range(firstSeason(c), c.season).map(n => [n, seasonLabel(c.ver, n)]), value: BX }); if (r !== undefined) { BX = r; render(true); } }
   else if (a === 'bx_form') { c.best ||= {}; const old = c.best[BX] || {}; c.best[BX] = { form: v, mvp: old.mvp || null }; save(); render(true); }
   else if (a === 'bx_auto') { delete c.best[BX].ids; save(); render(true); }
   else if (a === 'bx_mvp') { const b = bestOf(c, BX), r = await playerWheel('MVP', bestPool(c, BX), b.mvp && b.mvp.id, '自動'); if (r !== undefined) { c.best ||= {}; c.best[BX] = { ...c.best[BX], form: b.form, mvp: r }; save(); render(true); } }

@@ -1,10 +1,10 @@
 import json,base64,hashlib,os,shutil
 src='src'; d=json.load(open('leagues.json'))
 leagues='window.LEAGUES='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n'
-css=open(f'{src}/app.css').read(); js=open(f'{src}/players.js').read()+open(f'{src}/season.js').read()+open(f'{src}/tools.js').read()+open(f'{src}/history.js').read()+open(f'{src}/finish.js').read()+open(f'{src}/sync.js').read()+open(f'{src}/app.js').read()
+css=open(f'{src}/app.css').read(); js=open(f'{src}/players.js').read()+open(f'{src}/season.js').read()+open(f'{src}/tools.js').read()+open(f'{src}/history.js').read()+open(f'{src}/finish.js').read()+open(f'{src}/sync.js').read()+open(f'{src}/move.js').read()+open(f'{src}/app.js').read()
 FONT='<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Serif+JP:wght@900&family=Shippori+Mincho+B1:wght@800&family=Noto+Sans+JP:wght@400;700&display=swap">'
 os.makedirs('dist',exist_ok=True)
-files=['app.css','players.js','season.js','tools.js','history.js','finish.js','sync.js','app.js','icon-180.png','icon-192.png','icon-512.png','head-list.jpg','head-home.jpg','head-new.jpg','head-hist.jpg']
+files=['app.css','players.js','season.js','tools.js','history.js','finish.js','sync.js','move.js','app.js','icon-180.png','icon-192.png','icon-512.png','head-list.jpg','head-home.jpg','head-new.jpg','head-hist.jpg']
 for f in files: shutil.copy(f'{src}/{f}',f'dist/{f}')
 open('dist/leagues.js','w').write(leagues)
 html=f'''<!doctype html>
@@ -30,6 +30,7 @@ html=f'''<!doctype html>
 <script src="history.js"></script>
 <script src="finish.js"></script>
 <script src="sync.js"></script>
+<script src="move.js"></script>
 <script src="app.js"></script>
 </body></html>
 '''
@@ -54,7 +55,7 @@ self.addEventListener('fetch',e=>{{
   if(/fonts\\.(googleapis|gstatic)\\.com$/.test(u.hostname))e.respondWith(caches.open('gb-font').then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(n=>{{c.put(e.request,n.clone());return n;}}))));
 }});
 ''')
-open('dist/README.md','w').write("# Gaffer's Book\nFC監督キャリアの記録帳（個人用）。記録は端末の中だけに保存し、このリポジトリには含まれない。\n\n## 開発用\n`dev/` にソースがある。`cd dev && python3 build.py` で `dev/dist/` を作り、中身をリポジトリ直下にコピーする。\n`dev/e2e.py`、`e2e_players.py`、`e2e_season.py`、`e2e_tools.py`、`e2e_history.py`、`e2e_finish.py` は画面操作の確認（Playwright）。\n")
+open('dist/README.md','w').write("# Gaffer's Book\nFC監督キャリアの記録帳（個人用）。記録は端末の中だけに保存し、このリポジトリには含まれない。\n\n## 開発用\n`dev/` にソースがある。`cd dev && python3 build.py` で `dev/dist/` を作り、中身をリポジトリ直下にコピーする。\n`dev/e2e.py`、`e2e_players.py`、`e2e_season.py`、`e2e_tools.py`、`e2e_history.py`、`e2e_finish.py`、`e2e_move.py` は画面操作の確認（Playwright）。\n")
 # single-file trial copy
 b=lambda f,t:f'data:{t};base64,'+base64.b64encode(open(f'{src}/{f}','rb').read()).decode()
 img={n:b(n+'.jpg','image/jpeg') for n in ('head-list','head-home','head-new','head-hist')}
