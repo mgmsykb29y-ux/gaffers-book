@@ -135,3 +135,9 @@ dialog.sheet{width:100%;max-width:520px;margin:auto auto 0;border-width:1px 0 0;
 details summary{font-weight:700;cursor:pointer;min-height:24px}
 .sheet .seg{margin-bottom:8px}
 .stepper>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* かんたん入力 */
+.scorepick{display:flex;flex-direction:column;gap:4px}
+.scorepick>span{font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scorepick>div{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.scorepick button{min-height:44px;border:1px solid var(--hair);border-radius:3px;background:var(--panel);font-family:'Bebas Neue','Oswald',sans-serif;font-size:22px;padding:0}
+.scorepick button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:var(--bg)}

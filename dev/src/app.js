@@ -1,6 +1,6 @@
 'use strict';
 /* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js、記録は season.js） */
-const VERSION = '1.2.0';
+const VERSION = '1.3.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };
@@ -162,7 +162,8 @@ function vHome(c) {
   <div class="stats"><div><div class="num">${c.season}</div><div class="mu">シーズン目</div></div><div><div class="num">${rank ? rank + '<small>位</small>' : '―'}</div><div class="mu">今の順位</div></div><div><div class="num">${titles}</div><div class="mu">タイトル</div></div></div>
   ${sec('直近の試合', list.length ? r.w + '勝 ' + r.d + '分 ' + r.l + '敗' : '')}
   ${last ? matchCard(c, last) : '<p class="mu">今季の試合はまだ記録していません。</p>'}
-  <div class="row two"><button class="primary" data-act="mx_new">＋ 試合を記録</button><button class="line gold" data-act="go" data-v="table">順位表</button></div>
+  <div class="row two"><button class="primary" data-act="qk_open">＋ 結果を入力</button><button class="line gold" data-act="im_open">写真・メモから</button></div>
+  <button class="line row" data-act="go" data-v="table"><span>順位表</span><span>›</span></button>
   <button class="line row" data-act="go" data-v="players"><span>選手名鑑</span><span>${c.players.filter(inSquad).length}人　›</span></button>
   <button class="line row gold" data-act="se_start"><span>シーズンを終える</span><span>${S.drafts['se:' + c.id] ? '入力の続き　›' : '›'}</span></button>
   ${stale && !window.TRIAL ? `<div class="box hi"><b>${S.lastBackup ? '前回のバックアップの後に変更があります' : 'まだバックアップがありません'}</b><p class="mu">ファイルに書き出しておくと、消えても戻せます。</p><button class="primary" data-act="export">バックアップを書き出す</button></div>` : ''}
@@ -256,8 +257,8 @@ function render(keep) {
 function go(v) {
   if (V === 'send' && v !== 'send' && SE && SE.step === 2 && active()) { applyStats(active()); save(); } // 途中の選手の成績も残す
   V = v; if (v !== 'history') P = null; if (v !== 'table') { TE = null; TP = null; } render(); }
-const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk, mform: vMatchForm, tform: vTransferForm, table: vTable, send: vSeasonEnd };
-const TAB_OF = { player: 'players', pform: 'players', pstats: 'players', bulk: 'players', mform: 'matches', table: 'matches', tform: 'transfers', send: 'home' };
+const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk, mform: vMatchForm, tform: vTransferForm, table: vTable, send: vSeasonEnd, import: vImport, quick: vQuick };
+const TAB_OF = { player: 'players', pform: 'players', pstats: 'players', bulk: 'players', mform: 'matches', table: 'matches', tform: 'transfers', send: 'home', import: 'home', quick: 'matches' };
 
 /* ---------- career ---------- */
 function createCareer() {
@@ -273,10 +274,11 @@ function createCareer() {
 const norm = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /* 貼り付けた文字からクラブ名を探す。長い名前から先に取り、同じ所を二重に数えない */
 function findClubs(text, clubs) {
-  let hay = ' ' + norm(text) + ' ';
+  const ja = takeJa(text, clubs);
+  let hay = ' ' + norm(ja.rest) + ' ';
   const keys = clubs.flatMap(n => [n, ...(ALIAS[n] || []), n.replace(/^(1\. FC|FC|SC|SV|TSG|TSV|VfB|VfL|SSV) /, '')].map(a => [norm(a), n]))
     .filter(k => k[0]).sort((a, b) => b[0].length - a[0].length);
-  const found = new Set();
+  const found = ja.found;
   for (const [k, n] of keys) {
     const needle = ' ' + k + ' ';
     if (hay.includes(needle)) { found.add(n); hay = hay.split(needle).join(' | '); }
@@ -386,6 +388,7 @@ document.addEventListener('click', async e => {
   }
   if (c && await playerAct(a, v, c)) return;
   if (c && await seasonAct(a, v, c)) return;
+  if (c && await toolAct(a, v, c)) return;
   if (a === 'unseason') {
     if (await ask('シーズン終了を取り消しますか', 'シーズンを終える前の状態に戻します。その後に入れた記録は消えます。', [['yes', '取り消す', 'line danger'], ['', 'やめる', 'primary']]) !== 'yes') return;
     S.careers[S.careers.findIndex(x => x.id === c.id)] = S.undo[c.id]; delete S.undo[c.id]; save(); go('home'); return toast('戻しました');
@@ -416,6 +419,7 @@ document.addEventListener('input', e => {
   const t = e.target, c = active();
   if (t.dataset.cin) { c[t.dataset.cin] = t.value; save(); return; }
   const k = t.dataset.in; if (!k) return;
+  if (V === 'import') { IM[k] = t.value; return; }
   if (seasonInput(t, c)) return;
   if (V === 'bulk') BK[k] = t.value;
   else if (V === 'pform') {

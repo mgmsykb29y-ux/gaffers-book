@@ -59,20 +59,21 @@ async function bump(obj, key, delta, title, max) {
 /* ---------- 試合 ---------- */
 const matchCard = (c, m) => {
   const [t, k] = resultOf(m), sc = m.goals.filter(g => g.name || g.kind === 'OG').sort((a, b) => timeKey(a.min) - timeKey(b.min)).map(g => (g.kind === 'OG' ? 'OG' : g.name) + (g.min ? ' ' + g.min + "'" : '') + (g.kind === 'PK' ? '(PK)' : ''));
-  return `<button class="match ${m.special ? 'special' : ''}" data-act="mx_open" data-v="${esc(m.id)}"><span class="res ${k}">${t}</span><span class="mbody"><span class="mu">${m.special ? '★ ' : ''}${esc(m.comp)}・${m.ha === 'H' ? 'ホーム' : m.ha === 'A' ? 'アウェイ' : '中立地'}</span><b>${esc(m.opp)}</b>${sc.length ? `<span class="mu">${esc(sc.join('、'))}</span>` : ''}</span><span class="num score">${m.gf}-${m.ga}${m.pks ? `<small>PK ${m.pks[0]}-${m.pks[1]}</small>` : ''}</span></button>`;
+  return `<button class="match ${m.special ? 'special' : ''}" data-act="mx_open" data-v="${esc(m.id)}"><span class="res ${k}">${t}</span><span class="mbody"><span class="mu">${m.special ? '★ ' : ''}${m.round ? '第' + m.round + '節・' : ''}${esc(m.comp)}・${m.ha === 'H' ? 'ホーム' : m.ha === 'A' ? 'アウェイ' : '中立地'}</span><b>${esc(m.opp)}</b>${sc.length ? `<span class="mu">${esc(sc.join('、'))}</span>` : ''}</span><span class="num score">${m.gf}-${m.ga}${m.pks ? `<small>PK ${m.pks[0]}-${m.pks[1]}</small>` : ''}</span></button>`;
 };
 function vMatches(c) {
   const list = seasonMatches(c, c.season), r = record(list);
   const older = [...new Set(c.matches.map(m => m.season))].filter(n => n !== c.season).sort((a, b) => b - a);
   return `<main>${hero('head-hist', 'MATCHES', '試合')}
   <div class="stats four"><div><div class="num">${r.w}</div><div class="mu">勝</div></div><div><div class="num">${r.d}</div><div class="mu">分</div></div><div><div class="num">${r.l}</div><div class="mu">負</div></div><div><div class="num">${r.gf}-${r.ga}</div><div class="mu">得点-失点</div></div></div>
-  <div class="row two"><button class="primary" data-act="mx_new">＋ 試合を記録</button><button class="line gold" data-act="go" data-v="table">順位表</button></div>
+  <div class="row two"><button class="primary" data-act="qk_open">結果を続けて入力</button><button class="line gold" data-act="im_open" data-v="matches">まとめて入力</button></div>
+  <div class="row two"><button class="line" data-act="mx_new">くわしく1試合</button><button class="line" data-act="go" data-v="table">順位表</button></div>
   ${sec(seasonLabel(c.ver, c.season), list.length + '試合')}
   ${[...list].reverse().map(m => matchCard(c, m)).join('') || '<div class="box"><p>記録したい試合だけで大丈夫です。相手とスコアがあれば残せます。</p></div>'}
   ${older.map(n => `${sec(seasonLabel(c.ver, n), seasonMatches(c, n).length + '試合')}${seasonMatches(c, n).reverse().map(m => matchCard(c, m)).join('')}`).join('')}
   </main>`;
 }
-const newMatch = c => ({ id: uid(), season: c.season, comp: divName(c, myDiv(c)), ha: 'H', opp: '', gf: 0, ga: 0, goals: [], oppGoals: [], mom: null, momName: '', momRating: null, red: null, redName: '', special: false, note: '', et: false, pks: null, photo: false, isNew: true });
+const newMatch = c => ({ id: uid(), round: null, season: c.season, comp: divName(c, myDiv(c)), ha: 'H', opp: '', gf: 0, ga: 0, goals: [], oppGoals: [], mom: null, momName: '', momRating: null, red: null, redName: '', special: false, note: '', et: false, pks: null, photo: false, isNew: true });
 function sizeGoals() {
   const fit = (a, n, make) => { while (a.length < n) a.push(make()); a.length = n; };
   fit(MF.goals, MF.gf, () => ({ pid: null, name: '', min: '', ast: null, astName: '', kind: '' }));
@@ -82,7 +83,7 @@ const kindLabel = k => k === 'PK' ? 'PK' : k === 'OG' ? 'オウンゴール' : '
 function vMatchForm(c) {
   const f = MF, cup = !isLeague(c, f.comp), url = f.photoData || PHOTOS[c.id + ':m' + f.id];
   return `<main>${hero('head-hist', 'MATCH REPORT', f.isNew ? '試合を記録' : '試合を編集', 'matches')}
-  <div class="picks one">${pickBtn('mx_comp', '', '大会', f.comp)}${pickBtn('mx_opp', '', '相手', f.opp || '選んでください')}</div>
+  <div class="picks one">${pickBtn('mx_comp', '', '大会', f.comp)}${pickBtn('mx_round', '', '節', f.round ? '第' + f.round + '節' : '―')}${pickBtn('mx_opp', '', '相手', f.opp || '選んでください')}</div>
   ${seg('mx_ha', [['H', 'ホーム'], ['A', 'アウェイ'], ['N', '中立地']], f.ha)}
   ${stepper('mx_score', 'gf', c.club, f.gf)}${stepper('mx_score', 'ga', f.opp || '相手', f.ga)}
   ${cup ? `<div class="tags"><button data-act="mx_et" aria-pressed="${f.et}">延長戦あり</button><button data-act="mx_pkt" aria-pressed="${!!f.pks}">PK戦あり</button></div>` : ''}
@@ -107,6 +108,7 @@ function vTransfers(c) {
   return `<main>${hero('head-new', 'TRANSFERS', '移籍')}
   <div class="stats"><div><div class="num">${money(c, sum('in'))}</div><div class="mu">今季の支出</div></div><div><div class="num">${money(c, sum('out'))}</div><div class="mu">今季の収入</div></div><div><div class="num">${b > 0 ? '+' : b < 0 ? '−' : ''}${money(c, Math.abs(b))}</div><div class="mu">収支</div></div></div>
   <div class="row two"><button class="primary" data-act="tr_new" data-v="in">＋ 加入</button><button class="line gold" data-act="tr_new" data-v="out">＋ 退団</button></div>
+  <button class="line" data-act="im_open" data-v="transfers">まとめて入力（写真・メモ）</button>
   ${sec(seasonLabel(c.ver, c.season), list.length + '件')}${[...list].reverse().map(t => transferCard(c, t)).join('') || '<p class="mu">今季の移籍はまだありません。</p>'}
   ${older.map(n => `${sec(seasonLabel(c.ver, n))}${c.transfers.filter(t => t.season === n).reverse().map(t => transferCard(c, t)).join('')}`).join('')}
   </main>`;
@@ -205,7 +207,7 @@ function vTable(c) {
     <textarea class="field" data-in="table" style="min-height:240px" placeholder="例）&#10;Arsenal 26 7 5 80 30" aria-label="順位表の文字">${esc(TP)}</textarea>
     <button class="primary" data-act="tb_read">読み取る</button><button class="line" data-act="tb_pcancel">やめる</button>`;
   } else {
-    body = `<button class="line gold" data-act="tb_paste">順位表の文字を貼り付ける</button>
+    body = `<div class="row two"><button class="line gold" data-act="tb_paste">文字を貼り付ける</button><button class="line" data-act="im_open" data-v="table">写真から作る</button></div>
     <div class="table league"><div class="th"><span>#</span><span>クラブ</span><span>試</span><span>勝</span><span>分</span><span>敗</span><span>差</span><span>点</span></div>
     ${t.map((r, k) => `<button class="${zone(k)} ${r.n === c.club ? 'me' : ''}" data-act="tb_row" data-v="${esc(r.n)}"><span>${k + 1}</span><span>${esc(r.n)}</span><span>${r.p}</span><span>${r.w}</span><span>${r.d}</span><span>${r.l}</span><span>${r.gd > 0 ? '+' : ''}${r.gd}</span><span><b>${r.pts}</b></span></button>`).join('')}</div>
     <p class="mu">クラブをタップして数字を直します。順位と勝点は自動です。</p>`;
@@ -345,7 +347,7 @@ function cleanSeason(raw) {
     extraClubs: (Array.isArray(raw.extraClubs) ? raw.extraClubs : []).slice(0, 100).map(x => str(x, 40)).filter(Boolean),
     extraComps: (Array.isArray(raw.extraComps) ? raw.extraComps : []).slice(0, 30).map(x => str(x, 30)).filter(Boolean),
     matches: arr(raw.matches, 3000).map(m => ({
-      id: id(m.id) || uid(), season: int(m.season, 1, 60, 1), comp: str(m.comp, 30), ha: ['H', 'A', 'N'].includes(m.ha) ? m.ha : 'H', opp: str(m.opp, 60), gf: int(m.gf, 0, 50, 0), ga: int(m.ga, 0, 50, 0),
+      id: id(m.id) || uid(), round: int(m.round, 1, 60), season: int(m.season, 1, 60, 1), comp: str(m.comp, 30), ha: ['H', 'A', 'N'].includes(m.ha) ? m.ha : 'H', opp: str(m.opp, 60), gf: int(m.gf, 0, 50, 0), ga: int(m.ga, 0, 50, 0),
       goals: arr(m.goals, 50).map(g => ({ pid: id(g.pid), name: str(g.name, 30), min: min(g.min), ast: id(g.ast), astName: str(g.astName, 30), kind: kind(g.kind) })),
       oppGoals: arr(m.oppGoals, 50).map(g => ({ name: str(g.name, 30), min: min(g.min), kind: kind(g.kind) })),
       mom: id(m.mom), momName: str(m.momName, 30), momRating: real(m.momRating, 0, 10), red: id(m.red), redName: str(m.redName, 30), special: !!m.special, note: str(m.note, 600), et: !!m.et,
@@ -375,6 +377,7 @@ async function seasonAct(a, v, c) {
   if (a === 'mx_new') { const d = S.drafts['m:' + c.id]; MF = d && d.season === c.season ? copy(d) : newMatch(c); go('mform'); if (d && d.season === c.season) toast('前回の入力の続きです'); }
   else if (a === 'mx_open') { MF = { ...copy(c.matches.find(m => m.id === v)), isNew: false }; go('mform'); }
   else if (a === 'mx_comp') { const r = await listWheel(c, '大会', 'extraComps', comps(c), MF.comp); if (r) { MF.comp = r; if (isLeague(c, r)) { MF.et = false; MF.pks = null; } mDraft(c); render(true); } }
+  else if (a === 'mx_round') { const r = await wheel({ title: '節', options: () => [[null, 'なし'], ...range(1, 60).map(n => [n, '第' + n + '節'])], value: MF.round, def: 1 }); if (r !== undefined) { MF.round = r; mDraft(c); render(true); } }
   else if (a === 'mx_opp') { const r = await listWheel(c, '相手', 'extraClubs', clubOptions(c), MF.opp); if (r) { MF.opp = r; mDraft(c); render(true); } }
   else if (a === 'mx_ha') { MF.ha = v; mDraft(c); render(true); }
   else if (a === 'mx_score') { const [k, d] = v.split(':'); await bump(MF, k, +d, 'スコア', 30); sizeGoals(); mDraft(c); render(true); }

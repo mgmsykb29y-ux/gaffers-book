@@ -177,7 +177,7 @@ function vPlayer(c) {
 }
 
 /* ---------- 選手の追加・編集 ---------- */
-const newPlayer = () => ({ id: '', name: '', pos: '', subs: [], num: null, age: null, nat: null, height: null, foot: '', ovr: null, value: null, fee: null, attrs: [null, null, null, null, null, null], captain: false, legend: false, loan: false, mode: 'main' });
+const newPlayer = () => ({ id: '', nick: '', name: '', pos: '', subs: [], num: null, age: null, nat: null, height: null, foot: '', ovr: null, value: null, fee: null, attrs: [null, null, null, null, null, null], captain: false, legend: false, loan: false, mode: 'main' });
 function editForm(c, p) { return { ...newPlayer(), ...JSON.parse(JSON.stringify(p)), age: ageOf(c, p), value: valueAt(p, c.season), mode: 'main' }; }
 const pitch = (main, subs, act) => `<div class="pitch">${PITCH.map(r => r.map(x => x ? `<button type="button" data-act="${act}" data-v="${x}" class="${x === main ? 'main' : subs.includes(x) ? 'sub' : ''}" aria-pressed="${x === main || subs.includes(x)}">${x}<small>${x === main ? 'メイン' : subs.includes(x) ? 'サブ' : '　'}</small></button>` : '<span></span>').join('')).join('')}</div>`;
 function applyPos(o, mode, x) {
@@ -190,6 +190,7 @@ function vPlayerForm(c) {
   const f = PF, pick = (k, l, v) => `<button class="pick" data-act="pfield" data-v="${k}"><span>${l}</span><span>${esc(v)}　›</span></button>`;
   return `<main>${hero('head-new', 'REGISTRATION', f.id ? '選手を編集' : '選手を追加', f.id ? 'player' : 'players')}
   <input class="field" data-in="name" maxlength="30" value="${esc(f.name)}" placeholder="選手名" aria-label="選手名" autocomplete="off">
+  <input class="field" data-in="nick" maxlength="15" value="${esc(f.nick || '')}" placeholder="呼び名（任意。メモの読み取り用。例：ピノ）" aria-label="呼び名" autocomplete="off">
   ${sec('ポジション', 'メインは1つ、サブはいくつでも')}
   ${seg('pmode', [['main', 'メインを選ぶ'], ['sub', 'サブを選ぶ']], f.mode)}
   ${pitch(f.pos, f.subs, 'ppick')}
@@ -207,7 +208,7 @@ function vPlayerForm(c) {
 function commitPlayer(c) {
   const f = PF, old = f.id ? player(c, f.id) : null;
   const p = old || { id: uid(), values: {}, stats: {}, posY: 25, left: null, away: false };
-  Object.assign(p, { name: f.name.trim(), pos: f.pos, subs: f.subs, num: f.num, age: f.age, ageSeason: c.season, nat: f.nat, height: f.height, foot: f.foot, ovr: f.ovr, fee: f.fee, attrs: f.attrs, captain: f.captain, legend: f.legend, loan: f.loan });
+  Object.assign(p, { nick: (f.nick || '').trim(), name: f.name.trim(), pos: f.pos, subs: f.subs, num: f.num, age: f.age, ageSeason: c.season, nat: f.nat, height: f.height, foot: f.foot, ovr: f.ovr, fee: f.fee, attrs: f.attrs, captain: f.captain, legend: f.legend, loan: f.loan });
   if (f.value != null) p.values[c.season] = f.value;
   else if (valueAt(p, c.season) != null) delete p.values[c.season];
   if (p.captain) c.players.forEach(x => { if (x !== p) x.captain = false; });
@@ -252,6 +253,7 @@ function parseLine(line, nations = NATIONS) {
     else if ((m = t.match(/^(\d{3})cm$/i))) x.height = +m[1];
     else if (/^\d{2,3}kg$/i.test(t)) continue;
     else if ((m = t.match(/^(?:利き足:?([右左両])足?|([右左両])利き)$/))) x.foot = m[1] || m[2];
+    else if ((m = t.match(/^呼び名:?(.+)$/))) x.nick = m[1].slice(0, 15);
     else if ((m = t.match(/^国籍:?(.+)$/))) x.nat = m[1].slice(0, 20);
     else if (nations.includes(t)) x.nat = t;
     else if ((m = t.match(/^移籍金:?[€£¥]?(\d+(?:\.\d+)?)([MmKk]?)$/))) x.fee = amount(m[1], m[2]);
@@ -280,7 +282,7 @@ function parseBulk(c, text) {
 function commitRow(c, r) {
   const old = r.update && player(c, r.update);
   PF = old ? editForm(c, old) : newPlayer();
-  for (const k of ['num', 'age', 'ovr', 'height', 'foot', 'nat', 'value', 'fee', 'attrs', 'captain', 'legend', 'loan']) if (r[k] != null) PF[k] = r[k];
+  for (const k of ['nick', 'num', 'age', 'ovr', 'height', 'foot', 'nat', 'value', 'fee', 'attrs', 'captain', 'legend', 'loan']) if (r[k] != null) PF[k] = r[k];
   PF.name = r.name;
   if (r.pos) PF.pos = r.pos;
   if (r.subs.length) PF.subs = r.subs;
@@ -308,7 +310,8 @@ function vBulk(c) {
     <details class="box"><summary>足せる情報（どれも任意・順番は自由）</summary><p class="mu">172cm／右利き／スペイン（または 国籍:◯◯）／価値€42M／移籍金€30M／能力86/84/72/83/38/70／出場24 得点17 アシスト6 評価7.9 無失点10／キャプテン・レジェンド・レンタル</p></details>
     <textarea class="field" data-in="text" placeholder="例）&#10;林 蓮 ST/LW 9 21 84&#10;佐藤 GK 1 29" aria-label="選手の一覧" style="min-height:220px">${esc(BK.text)}</textarea>
     <p class="mu">写真の文字を長押しでコピーして貼り付けてもOKです。読み取った後に、一覧で確認してから登録します。</p>
-    <button class="primary" data-act="bread">読み取る</button>`;
+    <button class="primary" data-act="bread">読み取る</button>
+    <button class="line" data-act="im_open" data-v="players">写真やメモから作る（AIへの依頼文）</button>`;
   }
   return `<main>${hero('head-new', 'REGISTRATION', 'まとめて登録', 'players')}${body}</main>`;
 }
@@ -320,7 +323,7 @@ function cleanPlayers(list) {
   const str = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
   const bySeason = (o, f) => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (int(+k, 1, 60)) { const v = f(o[k]); if (v != null) r[+k] = v; } return r; };
   return (Array.isArray(list) ? list : []).slice(0, 300).filter(p => p && str(p.name, 30) && POS.includes(p.pos)).map(p => ({
-    id: /^[a-z0-9]{6,30}$/.test(p.id) ? p.id : uid(), name: str(p.name, 30), pos: p.pos, subs: (Array.isArray(p.subs) ? p.subs : []).filter(x => POS.includes(x) && x !== p.pos),
+    id: /^[a-z0-9]{6,30}$/.test(p.id) ? p.id : uid(), name: str(p.name, 30), nick: str(p.nick, 15), pos: p.pos, subs: (Array.isArray(p.subs) ? p.subs : []).filter(x => POS.includes(x) && x !== p.pos),
     num: int(p.num, 1, 99), age: int(p.age, 14, 60), ageSeason: int(p.ageSeason, 1, 60, 1), nat: str(p.nat, 20) || null, height: int(p.height, 140, 230), foot: ['右', '左', '両'].includes(p.foot) ? p.foot : '',
     ovr: int(p.ovr, 1, 99), fee: real(p.fee, 0, 999), attrs: Array.from({ length: 6 }, (_, i) => int(p.attrs && p.attrs[i], 1, 99)),
     captain: !!p.captain, legend: !!p.legend, loan: !!p.loan, posY: int(p.posY, 0, 100, 25),

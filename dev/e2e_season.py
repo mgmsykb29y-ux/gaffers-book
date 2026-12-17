@@ -21,7 +21,7 @@ try:
     c=st(); A,B,C,D=c['players']; assert A['nat']=='スペイン' and A['height']==192 and A['foot']=='右' and A['values']['1']==12 and A['attrs']==[80,70,60,85,50,75] and A['stats']['1']['apps']==3 and A['age']==29 and A['ovr']==75, A
     assert B['fee']==0.5 and B['captain'] and C['age']==22 and C['ovr']==72 and C['nat']=='架空国' and C['loan'],(B,C); print('bulk extras ok')
     # match
-    g.locator('nav button',has_text='試合').click(); tap('試合を記録'); act('mx_opp'); choose('Birmingham City') if 'Birmingham City' in c['divisions'][1] else choose(c['divisions'][1][0] if c['divisions'][1][0]!='Wrexham' else c['divisions'][1][1])
+    g.locator('nav button',has_text='試合').click(); act('mx_new'); act('mx_opp'); choose('Birmingham City') if 'Birmingham City' in c['divisions'][1] else choose(c['divisions'][1][0] if c['divisions'][1][0]!='Wrexham' else c['divisions'][1][1])
     for _ in range(2): act('mx_score','gf:1')
     act('mx_score','ga:1')
     act('mx_g','0:pid'); choose('B'); act('mx_g','0:min'); g.locator('dialog [data-w=tab][data-v="2"]').click(); choose('90+3分'); act('mx_g','0:ast'); choose('C'); act('mx_g','0:kind'); choose('PK')
@@ -30,11 +30,11 @@ try:
     open('shots/m.png','wb').write(base64.b64decode(png)); g.set_input_files('[data-ch=mphoto]','shots/m.png'); g.wait_for_timeout(400); S('s01_match'); tap('保存する'); g.wait_for_timeout(200)
     m=st()['matches'][0]; assert m['gf']==2 and m['ga']==1 and m['goals'][0]=={**m['goals'][0],'name':'B','min':'90+3','astName':'C','kind':'PK'} and m['oppGoals'][0]['name']=='敵の人' and m['photo'],m; S('s02_matches'); print('match ok')
     # cup with extra time and penalties
-    tap('試合を記録'); act('mx_comp'); choose('FAカップ'); act('mx_opp'); choose('Arsenal'); act('mx_et'); act('mx_pkt'); act('mx_pks','0:1'); tap('保存する'); assert st()['matches'][1]['pks']==[1,0]
+    act('mx_new'); act('mx_comp'); choose('FAカップ'); act('mx_opp'); choose('Arsenal'); act('mx_et'); act('mx_pkt'); act('mx_pks','0:1'); tap('保存する'); assert st()['matches'][1]['pks']==[1,0]
     # table
     tap('順位表'); c=st(); clubs=c['divisions'][1]
     lines=[f'{i+1} {n} {46-i} 0 {i} {90-i} {30+i}' for i,n in enumerate(sorted(clubs,key=lambda n:(n!='Wrexham',n)))]
-    tap('順位表の文字を貼り付ける'); g.fill('[data-in=table]','\n'.join(lines)); tap('読み取る'); c=st(); assert len(c['table']['rows'])==24,len(c['table']['rows']); assert c['table']['rows']['Wrexham']==[46,0,0,90,30]; S('s03_table')
+    act('tb_paste'); g.fill('[data-in=table]','\n'.join(lines)); tap('読み取る'); c=st(); assert len(c['table']['rows'])==24,len(c['table']['rows']); assert c['table']['rows']['Wrexham']==[46,0,0,90,30]; S('s03_table')
     act('tb_row','Wrexham'); act('tb_step','1:1'); act('tb_step','0:-1'); tap('決定'); assert st()['table']['rows']['Wrexham']==[45,1,0,90,30]
     # game style line P W D L GF GA GD PTS
     assert g.evaluate("parseTable(active(), '3 Wrexham 46 30 10 6 80 40 +40 100')")=={'Wrexham':[30,10,6,80,40]}; print('table ok')
