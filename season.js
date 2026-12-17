@@ -25,6 +25,7 @@ const clubOptions = c => {
 const comps = c => [...new Set([divName(c, myDiv(c)), ...CUPS[c.country], ...(c.country === 'eng' && myDiv(c) >= 2 ? ['EFLトロフィー'] : []), ...EUROPE, '親善試合', ...c.extraComps])];
 const isLeague = (c, name) => L.divisionNames[c.country].includes(name);
 function listWheel(c, title, key, base, value) {
+  c[key] ||= [];
   return wheel({
     title, value, def: value || base[0], options: () => [...new Set([...c[key], ...base])].map(x => [x, x]), list: () => c[key],
     add: v => { if (!c[key].includes(v)) { c[key].push(v); save(); } }, remove: v => { c[key] = c[key].filter(x => x !== v); save(); }

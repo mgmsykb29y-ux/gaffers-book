@@ -192,3 +192,26 @@ figure{margin:0;min-width:0}
 .table.seasons small{display:block;font-size:10px;color:var(--mu)}
 .rankn{display:inline-block;width:22px;color:var(--mu);font-size:18px}
 .chapter .stats .num{font-size:27px;white-space:nowrap}
+/* 仕上げ */
+.more{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.field11{position:relative;height:520px;margin:0 -4px;border:1px solid var(--hair);border-radius:3px;background:linear-gradient(180deg,rgba(40,110,70,.22),rgba(40,110,70,.06))}
+.field11::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid var(--hair)}
+.field11 button{position:absolute;transform:translate(-50%,-50%);width:23%;display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;padding:0}
+.field11 i{width:50px;height:50px;border-radius:50%;border:1.5px solid var(--gold);background:var(--panel);display:flex;align-items:center;justify-content:center;overflow:hidden;font-style:normal;font-family:'Bebas Neue','Oswald',sans-serif;font-size:21px;color:var(--gold)}
+.field11 i img{width:100%;height:100%;object-fit:cover}
+.field11 .mvp i{border-width:4px;box-shadow:0 0 14px var(--gold)}
+.field11 b{font-size:10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mvpface{width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)}
+.radar .shape2{fill:#5b8def;fill-opacity:.3;stroke:#8ab0ff;stroke-width:2}
+.legend{display:flex;justify-content:center;gap:16px;font-size:12px;font-weight:700}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+.legend .la::before{background:var(--gold)}.legend .lb::before{background:#8ab0ff}
+.vs>div{display:grid;grid-template-columns:1fr 100px 1fr;align-items:center;min-height:40px;border-bottom:1px solid var(--hair);text-align:center}
+.vs span{font-size:11px;color:var(--mu)}.vs b{font-size:16px}.vs b.hi{color:var(--gold);font-size:19px}
+.thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.thumbs button{padding:0;border:2px solid transparent;border-radius:3px;background:none;aspect-ratio:4/3;overflow:hidden}
+.thumbs button[aria-pressed="true"]{border-color:var(--gold)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.preview{width:100%;aspect-ratio:4/5;display:block;border-radius:3px}
+.preview.wait{display:flex;align-items:center;justify-content:center;border:1px solid var(--hair);color:var(--mu)}
+.box a{color:var(--gold)}

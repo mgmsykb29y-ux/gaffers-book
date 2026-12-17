@@ -1,6 +1,6 @@
 'use strict';
 /* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js、記録は season.js） */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };
@@ -56,6 +56,7 @@ function save(changed = true) {
   if (changed) S.changedAt = Date.now();
   const snap = JSON.parse(JSON.stringify(S));
   writing = writing.then(() => dbSet(KEY, snap)).catch(() => toast('保存できませんでした。バックアップを書き出してください'));
+  if (changed) ghSchedule();
   return writing;
 }
 
@@ -186,6 +187,7 @@ function vSettings(c) {
   ${window.TRIAL ? '<div class="box">バックアップは本番版で使えます。</div>' : `${sec('バックアップ', '前回：' + last)}
   <button class="primary" data-act="export">ファイルに書き出す</button>
   <label class="line">ファイルから読み込む<input type="file" accept=".json,application/json" data-ch="import" hidden></label>`}
+  ${ghSection()}
   ${sec('見た目')}${seg('theme', [['dark', '暗め'], ['light', '明るめ']], S.theme)}
   ${c ? `${sec('このキャリア', c.club)}
     <input class="field" data-cin="manager" maxlength="30" value="${esc(c.manager)}" placeholder="監督名" aria-label="監督名">
@@ -213,8 +215,8 @@ function render(keep) {
 function go(v) {
   if (V === 'send' && v !== 'send' && SE && SE.step === 2 && active()) { applyStats(active()); save(); } // 途中の選手の成績も残す
   V = v; if (v !== 'history') P = null; if (v !== 'table') { TE = null; TP = null; } render(); }
-const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk, mform: vMatchForm, tform: vTransferForm, table: vTable, send: vSeasonEnd, import: vImport, quick: vQuick, news: vNews, article: vArticle, diary: vDiary };
-const TAB_OF = { player: 'players', pform: 'players', pstats: 'players', bulk: 'players', mform: 'matches', table: 'matches', tform: 'transfers', send: 'home', import: 'home', quick: 'matches', news: 'home', article: 'home', diary: 'home' };
+const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk, mform: vMatchForm, tform: vTransferForm, table: vTable, send: vSeasonEnd, import: vImport, quick: vQuick, news: vNews, article: vArticle, diary: vDiary, cards: vCards, best: vBest, compare: vCompare, national: vNational, nform: vNationalForm };
+const TAB_OF = { player: 'players', pform: 'players', pstats: 'players', bulk: 'players', mform: 'matches', table: 'matches', tform: 'transfers', send: 'home', import: 'home', quick: 'matches', news: 'home', article: 'home', diary: 'home', cards: 'history', best: 'history', compare: 'history', national: 'history', nform: 'history' };
 
 /* ---------- career ---------- */
 function createCareer() {
@@ -281,7 +283,7 @@ function clean(c) {
     emblem: typeof c.emblem === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(c.emblem) ? c.emblem : '',
     season, joinDivision: int(c.joinDivision, 0, base.length - 1, 0), divisions: c.divisions.map(d => d.map(x => x.slice(0, 60))),
     past: (Array.isArray(c.past) ? c.past : []).filter(p => p && int(p.n, 1, 60, 0)).map(p => cleanPast(p, base.length)),
-    ...cleanSeason(c), ...cleanStory(c), extraTitles: (Array.isArray(c.extraTitles) ? c.extraTitles : []).slice(0, 30).map(x => str(x, 40)).filter(Boolean),
+    ...cleanSeason(c), ...cleanStory(c), ...cleanFinish(c), extraTitles: (Array.isArray(c.extraTitles) ? c.extraTitles : []).slice(0, 30).map(x => str(x, 40)).filter(Boolean),
     players: cleanPlayers(c.players),
     createdAt: int(c.createdAt, 0, 1e14, Date.now())
   };
@@ -346,6 +348,8 @@ document.addEventListener('click', async e => {
   if (c && await seasonAct(a, v, c)) return;
   if (c && await toolAct(a, v, c)) return;
   if (c && await historyAct(a, v, c)) return;
+  if (c && await finishAct(a, v, c)) return;
+  if (await syncAct(a)) return;
   if (a === 'unseason') {
     if (await ask('シーズン終了を取り消しますか', 'シーズンを終える前の状態に戻します。その後に入れた記録は消えます。', [['yes', '取り消す', 'line danger'], ['', 'やめる', 'primary']]) !== 'yes') return;
     S.careers[S.careers.findIndex(x => x.id === c.id)] = S.undo[c.id]; delete S.undo[c.id]; save(); go('home'); return toast('戻しました');
@@ -378,6 +382,7 @@ document.addEventListener('input', e => {
   const k = t.dataset.in; if (!k) return;
   if (V === 'import') { IM[k] = t.value; return; }
   if (V === 'diary') { DF[k] = t.value; return; }
+  if (V === 'nform') { NT[k] = t.value; return; }
   if (seasonInput(t, c)) return;
   if (V === 'bulk') BK[k] = t.value;
   else if (V === 'pform') {
@@ -426,5 +431,6 @@ document.addEventListener('change', async e => {
   }
   V = active() ? 'home' : 'list';
   render();
+  await ghStart();
   if (!window.TRIAL && 'serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

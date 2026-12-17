@@ -7,7 +7,7 @@ let HT = 'story';      // クラブ史のタブ
 let NS = 0;            // ニュースをシーズンで絞る（0=すべて）
 
 const art = path => 'art/' + path + '.jpg';
-const NEWS_ART = { join: 4, loan: 3, leave: 2, retire: 2, youth: 2, manager: 2, opening: 2, win: 2, bigwin: 2, draw: 2, loss: 2, streak: 2, derby: 2, record: 2, champion: 2, promote: 2, relegate: 2, season_end: 2 };
+const NEWS_ART = { national: 2, join: 4, loan: 3, leave: 2, retire: 2, youth: 2, manager: 2, opening: 2, win: 2, bigwin: 2, draw: 2, loss: 2, streak: 2, derby: 2, record: 2, champion: 2, promote: 2, relegate: 2, season_end: 2 };
 const hash = s => [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
 const pickOf = (list, key) => list[hash(key) % list.length];
 const sceneArt = (scene, key) => art('news/' + scene + '_' + (hash(key + scene) % NEWS_ART[scene] + 1));
@@ -41,6 +41,9 @@ const HEAD = {
   champion: ['{club}が{title}！歓喜の瞬間', '{title}！{club}が頂点に立つ'],
   promote: ['昇格決定！{club}が{div}へ', '夢の扉が開く　{club}、{div}へ昇格'],
   relegate: ['無念の降格　{club}は{div}で再起へ'],
+  natmgr: ['{manager}が{nation}代表の監督に就任', '{nation}代表の新指揮官は{manager}'],
+  natwin: ['{nation}が{cup}制覇！国中が歓喜', '{nation}、{cup}の頂点へ'],
+  natend: ['{nation}の{cup}は{result}', '{cup}を終えて　{nation}は{result}'],
   season_end: ['{season}シーズン終幕　{club}は{pos}', '{club}の{season}が閉幕　最終順位は{pos}']
 };
 const headline = (kind, key, vars) => pickOf(HEAD[kind], key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
@@ -142,7 +145,7 @@ const diaryNews = c => (c.diary || []).map(d => ({ key: 'd:' + d.id, season: d.s
 /* 新しい順。hidden も含める場合は all=true */
 function newsList(c, all) {
   const edits = c.newsEdit || {};
-  return [...seasonNews(c), ...transferNews(c), ...matchNews(c), ...diaryNews(c)]
+  return [...seasonNews(c), ...nationalNews(c), ...transferNews(c), ...matchNews(c), ...diaryNews(c)]
     .map(n => { const e = edits[n.key]; return e ? { ...n, title: e.title || n.title, body: e.body || n.body, hidden: !!e.hide, edited: !!(e.title || e.body) } : n; })
     .filter(n => all || !n.hidden)
     .sort((a, b) => b.season - a.season || b.phase - a.phase || b.at - a.at);
@@ -176,6 +179,7 @@ function vArticle(c) {
   ${n.score ? `<div class="num artscore">${esc(n.score)}</div>` : ''}
   <p class="artbody">${esc(n.body)}</p>
   ${n.note ? `<blockquote><small>監督のメモ</small>${esc(n.note)}</blockquote>` : ''}</article>
+  ${n.ref && n.ref[0] === 'match' ? `<button class="primary" data-act="cd_open" data-v="match:${esc(n.ref[1])}">この試合を画像にする</button>` : n.ref && n.ref[0] === 'transfer' ? `<button class="primary" data-act="cd_open" data-v="transfer:${esc(n.ref[1])}">移籍発表の画像にする</button>` : n.trophy ? `<button class="primary" data-act="cd_open" data-v="trophy:${esc(n.key.slice(3))}">トロフィーの画像にする</button>` : ''}
   ${n.ref && n.ref[0] === 'match' ? `<button class="line gold" data-act="mx_open" data-v="${esc(n.ref[1])}">この試合の記録を開く</button>` : ''}
   ${n.cat === 'diary' ? `<button class="line gold" data-act="nw_dedit" data-v="${esc(n.ref[1])}">日記を直す</button>`
     : `<div class="row two"><button class="line" data-act="nw_edit">記事を書き直す</button><button class="line" data-act="nw_hide">この記事を隠す</button></div>${n.edited ? '<button class="line" data-act="nw_reset">自動の文章に戻す</button>' : ''}`}</main>`;
@@ -216,6 +220,7 @@ function vHome(c) {
   <button class="line row" data-act="go" data-v="table"><span>順位表</span><span>›</span></button>
   <button class="line row" data-act="go" data-v="players"><span>選手名鑑</span><span>${c.players.filter(inSquad).length}人　›</span></button>
   <button class="line row" data-act="members"><span>ディビジョンの顔ぶれ</span><span>${c.divisions[i].length}クラブ　›</span></button>
+  <button class="line row" data-act="cd_open"><span>画像にして友達に見せる</span><span>›</span></button>
   <button class="line row gold" data-act="se_start"><span>シーズンを終える</span><span>${S.drafts['se:' + c.id] ? '入力の続き　›' : '›'}</span></button>
   ${stale && !window.TRIAL ? `<div class="box hi"><b>${S.lastBackup ? '前回のバックアップの後に変更があります' : 'まだバックアップがありません'}</b><p class="mu">ファイルに書き出しておくと、消えても戻せます。</p><button class="primary" data-act="export">バックアップを書き出す</button></div>` : ''}
   </main>`;
@@ -292,6 +297,7 @@ function storyTab(c) {
 function trophyTab(c) {
   const won = {};
   for (const p of c.past) for (const t of p.trophies) (won[trophyArt(t)] ||= []).push([p.n, t]);
+  for (const [n, name] of ntWins(c)) (won[/ワールドカップ/.test(name) ? 'world' : 'continent'] ||= []).push([n, name]);
   const got = TROPHY_LABEL.filter(([k]) => won[k]), rest = TROPHY_LABEL.filter(([k]) => !won[k]);
   const total = Object.values(won).reduce((a, x) => a + x.length, 0);
   const awards = AWARD_ART.flatMap(([k, label, file]) => c.past.filter(p => p.awards && p.awards[k]).map(p => ({ label, file, name: p.awards[k], n: p.n })))
@@ -379,7 +385,8 @@ function vPast(c) {
     <button class="line" data-act="pcancel">やめる</button>`;
 }
 function vHistory(c) {
-  const body = P ? vPast(c) : `${seg('hs_tab', [['story', '物語'], ['trophy', 'トロフィー室'], ['data', 'データ']], HT)}${HT === 'story' ? storyTab(c) : HT === 'trophy' ? trophyTab(c) : dataTab(c)}`;
+  const body = P ? vPast(c) : `<div class="more"><button class="line gold" data-act="cd_open">画像にする</button><button class="line" data-act="bx_open">ベスト11</button><button class="line" data-act="pc_open">選手の比較</button><button class="line" data-act="go" data-v="national">代表監督</button></div>
+  ${seg('hs_tab', [['story', '物語'], ['trophy', 'トロフィー室'], ['data', 'データ']], HT)}${HT === 'story' ? storyTab(c) : HT === 'trophy' ? trophyTab(c) : dataTab(c)}`;
   return `<main>${hero('head-hist', 'CLUB HISTORY', 'クラブ史')}${body}</main>`;
 }
 

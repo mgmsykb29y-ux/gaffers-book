@@ -169,6 +169,7 @@ function vPlayer(c) {
   ${sec('今季の成績', seasonLabel(c.ver, c.season))}
   <div class="stats ${p.pos === 'GK' ? 'five' : 'four'}">${[['出場', s.apps], ['得点', s.goals], ['アシスト', s.assists], ['評価', s.rating != null ? s.rating.toFixed(1) : '―'], ...(p.pos === 'GK' ? [['無失点', s.cs]] : [])].map(([l, v]) => `<div><div class="num">${v}</div><div class="mu">${l}</div></div>`).join('')}</div>
   <button class="line gold" data-act="stats">成績を入力する</button>
+  <div class="row two"><button class="line" data-act="pc_open" data-v="${esc(p.id)}">ほかの選手と比べる</button><button class="line" data-act="cd_open" data-v="player:${esc(p.id)}">画像にする</button></div>
   ${sec('能力')}<div class="box">${p.attrs.some(x => x != null) ? radar(p) : '<p class="mu">「編集」で能力6項目を入れると、レーダーが出ます。</p>'}</div>
   ${sec('市場価値の推移')}<div class="box">${valueChart(c, p)}</div>
   ${seasons.length ? `${sec('シーズン別成績')}<div class="table"><div class="th"><span>シーズン</span><span>出場</span><span>得点</span><span>A</span><span>評価</span></div>${seasons.map(n => tr(seasonLabel(c.ver, n), p.stats[n], p.stats[n].rating != null ? p.stats[n].rating.toFixed(1) : '―')).join('')}${tr('通算', sum, sum.rn ? (sum.r / sum.rn).toFixed(1) : '―')}</div>` : ''}
