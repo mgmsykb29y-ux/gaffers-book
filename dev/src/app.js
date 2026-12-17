@@ -1,6 +1,6 @@
 'use strict';
-/* Gaffer's Book  第1段階：キャリアの作成・保存・バックアップ */
-const VERSION = '1.0.0';
+/* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js） */
+const VERSION = '1.1.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };
@@ -43,7 +43,13 @@ async function dbSet(k, v) {
     await new Promise((ok, ng) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = ok; t.onerror = t.onabort = () => ng(t.error); });
   } catch (e) { localStorage.setItem('gb-' + k, JSON.stringify(v)); }
 }
-const blank = () => ({ app: 'gaffers-book', schema: 1, careers: [], activeId: null, theme: 'dark', lastBackup: 0, changedAt: 0 });
+async function dbDel(k) {
+  try {
+    const d = await idb();
+    await new Promise((ok, ng) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = ok; t.onerror = t.onabort = () => ng(t.error); });
+  } catch (e) { try { localStorage.removeItem('gb-' + k); } catch (_) { } }
+}
+const blank = () => ({ app: 'gaffers-book', schema: 2, drafts: {}, nations: [...NATIONS], careers: [], activeId: null, theme: 'dark', lastBackup: 0, changedAt: 0 });
 let S = blank();
 let writing = Promise.resolve();
 function save(changed = true) {
@@ -153,6 +159,7 @@ function vHome(c) {
   <div class="row"><span class="row">${badge(c)}<span><b>${esc(c.manager || '監督名は未入力')}</b><br><span class="mu">${esc(COUNTRIES[c.country])}　${esc(divName(c, i))}</span></span></span><button class="line" data-act="go" data-v="settings">設定</button></div>
   <div class="stats"><div><div class="num">${c.season}</div><div class="mu">シーズン目</div></div><div><div class="num">${c.past.length}</div><div class="mu">記録した過去</div></div><div><div class="num">${c.past.reduce((a, p) => a + p.trophies.length, 0)}</div><div class="mu">タイトル</div></div></div>
   ${stale && !window.TRIAL ? `<div class="box hi"><b>${S.lastBackup ? '前回のバックアップの後に変更があります' : 'まだバックアップがありません'}</b><p class="mu">ファイルに書き出しておくと、消えても戻せます。</p><button class="primary" data-act="export">バックアップを書き出す</button></div>` : ''}
+  <button class="line row" data-act="go" data-v="players"><span>選手名鑑</span><span>${c.players.length}人　›</span></button>
   ${sec(divName(c, i), c.divisions[i].length + 'クラブ')}
   <div class="list">${c.divisions[i].map(n => `<div class="${n === c.club ? 'me' : ''}"><span>${esc(n)}</span></div>`).join('')}</div>
   <button class="line" data-act="members">顔ぶれを直す</button>
@@ -235,20 +242,21 @@ function render(keep) {
   document.documentElement.style.setProperty('--club', c ? c.color : '#c8202f');
   if (!c && !['list', 'new', 'settings'].includes(V)) V = 'list';
   const html = V === 'new' ? vNew() : V === 'home' ? vHome(c) : V === 'members' ? vMembers(c) : V === 'history' ? vHistory(c)
-    : V === 'settings' ? vSettings(c) : V === 'players' ? vSoon('選手', '選手の登録、名鑑、選手ページ、写真は第2段階で作ります。')
+    : V === 'settings' ? vSettings(c) : V === 'players' ? vPlayers(c) : VIEWS[V] ? VIEWS[V](c)
     : V === 'matches' ? vSoon('試合', '試合と順位表の記録は第3段階で作ります。') : V === 'transfers' ? vSoon('移籍', '移籍の記録は第3段階で作ります。') : vList();
-  const nav = c && !['list', 'new'].includes(V) ? `<nav>${TABS.map(([v, l]) => `<button data-act="go" data-v="${v}" ${V === v ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>` : '';
+  const nav = c && !['list', 'new'].includes(V) ? `<nav>${TABS.map(([v, l]) => `<button data-act="go" data-v="${v}" ${V === v || (v === 'players' && VIEWS[V]) ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>` : '';
   $('#app').innerHTML = html + nav;
   window.scrollTo(0, keep ? y : 0);
 }
 function go(v) { V = v; if (v !== 'history') P = null; render(); }
+const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk };
 
 /* ---------- career ---------- */
 function createCareer() {
   const f = F, own = f.mode === 'own', club = own ? f.name.trim() : f.club;
   const divisions = JSON.parse(JSON.stringify(L.clubs[f.ver][f.country]));
   if (own) divisions[f.join] = divisions[f.join].map(n => n === f.club ? club : n);
-  const c = { id: uid(), ver: f.ver, mode: f.mode, country: f.country, club, replaced: own ? f.club : '', manager: f.manager.trim(), color: f.color, currency: f.currency, emblem: f.emblem, season: f.from === 'mid' ? f.season : 1, joinDivision: f.join, divisions, past: [], createdAt: Date.now() };
+  const c = { id: uid(), ver: f.ver, mode: f.mode, country: f.country, club, replaced: own ? f.club : '', manager: f.manager.trim(), color: f.color, currency: f.currency, emblem: f.emblem, season: f.from === 'mid' ? f.season : 1, joinDivision: f.join, divisions, past: [], players: [], createdAt: Date.now() };
   S.careers.push(c); S.activeId = c.id; save();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   if (f.from === 'mid') { E = { div: f.join, a: null, paste: false, text: '', picked: new Set() }; go('members'); toast('今の顔ぶれに合わせてください'); }
@@ -284,7 +292,7 @@ async function exportBackup() {
   await writing;
   const now = new Date(), p = n => String(n).padStart(2, '0');
   const name = `gaffers-book-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.json`;
-  const blob = new Blob([JSON.stringify({ ...S, lastBackup: Date.now() })], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ ...S, drafts: {}, photos: PHOTOS, lastBackup: Date.now() })], { type: 'application/json' });
   const file = new File([blob], name, { type: 'application/json' });
   try {
     if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file] });
@@ -307,12 +315,13 @@ function clean(c) {
     emblem: typeof c.emblem === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(c.emblem) ? c.emblem : '',
     season, joinDivision: int(c.joinDivision, 0, base.length - 1, 0), divisions: c.divisions.map(d => d.map(x => x.slice(0, 60))),
     past: (Array.isArray(c.past) ? c.past : []).filter(p => p && int(p.n, 1, 60, 0)).map(p => ({ n: p.n, division: int(p.division, 0, base.length - 1, 0), position: int(p.position, 0, 30, 0), trophies: (Array.isArray(p.trophies) ? p.trophies : []).slice(0, 12).map(t => str(t, 40)), note: str(p.note, 400) })),
+    players: cleanPlayers(c.players),
     createdAt: int(c.createdAt, 0, 1e14, Date.now())
   };
 }
 async function importBackup(file) {
   let data;
-  try { if (file.size > 30e6) throw 0; data = JSON.parse(await file.text()); if (data.app !== 'gaffers-book' || !Array.isArray(data.careers)) throw 0; }
+  try { if (file.size > 200e6) throw 0; data = JSON.parse(await file.text()); if (data.app !== 'gaffers-book' || !Array.isArray(data.careers)) throw 0; }
   catch (e) { toast('Gaffer\'s Book のバックアップではありません'); return; }
   const list = data.careers.map(clean).filter(Boolean);
   if (!list.length) { toast('読み込めるキャリアがありません'); return; }
@@ -323,11 +332,25 @@ async function importBackup(file) {
     if (!how) return;
   }
   await dbSet('before-import', JSON.parse(JSON.stringify(S))).catch(() => {});
+  const photos = data.photos && typeof data.photos === 'object' ? data.photos : {};
+  if (Array.isArray(data.nations)) S.nations = [...new Set([...S.nations, ...data.nations.filter(x => typeof x === 'string').map(x => x.slice(0, 20))])].slice(0, 200);
+  let first = '';
   for (const c of list) {
-    const k = S.careers.findIndex(x => x.id === c.id);
-    if (k < 0) S.careers.push(c); else if (how === 'over') S.careers[k] = c; else S.careers.push({ ...c, id: uid() });
+    const from = c.id, k = S.careers.findIndex(x => x.id === c.id);
+    if (k < 0) S.careers.push(c);
+    else if (how === 'over') { await dropPhotos(S.careers[k]); S.careers[k] = c; }
+    else { c.id = uid(); S.careers.push(c); }
+    first = first || c.id;
+    for (const p of c.players) {
+      const u = photos[from + ':' + p.id];
+      if (typeof u === 'string' && /^data:image\/(jpeg|png);base64,[A-Za-z0-9+\/=]+$/.test(u)) { PHOTOS[phKey(c, p)] = u; await dbSet('photo:' + phKey(c, p), u).catch(() => toast('写真の一部を保存できませんでした')); }
+    }
   }
-  S.activeId = list[0].id; await save(); V = 'list'; render(); toast(list.length + '件のキャリアを読み込みました');
+  S.activeId = first; await save(); V = 'list'; render(); toast(list.length + '件のキャリアを読み込みました');
+}
+
+async function dropPhotos(c) {
+  for (const p of c.players || []) { delete PHOTOS[phKey(c, p)]; await dbDel('photo:' + phKey(c, p)); }
 }
 
 /* ---------- events ---------- */
@@ -350,6 +373,7 @@ document.addEventListener('click', async e => {
     else F[a] = v;
     return render(true);
   }
+  if (c && await playerAct(a, v, c)) return;
   if (a === 'members') { E = { div: divIndex(c, c.club), a: null, paste: false, text: '', picked: new Set() }; return go('members'); }
   if (a === 'ediv') { E.div = +v; return render(true); }
   if (a === 'swapa') { E.a = v || null; return render(); }
@@ -368,6 +392,7 @@ document.addEventListener('click', async e => {
   if (a === 'ccurrency') { c.currency = v; save(); return render(true); }
   if (a === 'delete') {
     if (await ask('キャリアを削除しますか', c.club + ' の記録をこの端末から消します。元に戻せません。残したい場合は先にバックアップを書き出してください。', [['yes', '削除する', 'line danger'], ['', 'やめる', 'primary']]) !== 'yes') return;
+    await dropPhotos(c); delete S.drafts[c.id];
     S.careers = S.careers.filter(x => x.id !== c.id); S.activeId = null; save(); V = 'list'; render(); return toast('削除しました');
   }
 });
@@ -375,7 +400,12 @@ document.addEventListener('input', e => {
   const t = e.target, c = active();
   if (t.dataset.cin) { c[t.dataset.cin] = t.value; save(); return; }
   const k = t.dataset.in; if (!k) return;
-  if (V === 'members') E[k] = t.value;
+  if (V === 'bulk') BK[k] = t.value;
+  else if (V === 'pform') {
+    PF[k] = t.value; draft(c);
+    const o = $('#psubmit'); o.disabled = !canSave(); o.textContent = saveLabel();
+  }
+  else if (V === 'members') E[k] = t.value;
   else if (V === 'history') P[k] = t.value;
   else {
     F[k] = t.value;
@@ -389,9 +419,16 @@ document.addEventListener('change', async e => {
   const c = active();
   if (k === 'season') { F.season = +t.value; return render(true); }
   if (k === 'pos') { P.position = +t.value; return; }
+  if (k === 'sseason') { SF = statsForm(c, player(c, PID), +t.value); return render(true); }
+  if (k === 'posy') { player(c, PID).posY = +t.value; save(); return render(true); }
   const file = t.files && t.files[0]; if (!file) return;
   if (k === 'import') { await importBackup(file); t.value = ''; return; }
   try {
+    if (k === 'pphoto') {
+      const p = player(c, PID), u = await shrink(file, 1000);
+      try { await dbSet('photo:' + phKey(c, p), u); } catch (_) { toast('写真を保存できませんでした'); return; }
+      PHOTOS[phKey(c, p)] = u; p.posY = 25; save(); return render(true);
+    }
     const url = await shrink(file, 256);
     if (k === 'emblem') F.emblem = url; else { c.emblem = url; save(); }
     render(true);
@@ -401,6 +438,10 @@ document.addEventListener('change', async e => {
 (async function start() {
   const saved = await dbGet(KEY);
   if (saved && saved.app === 'gaffers-book') S = Object.assign(blank(), saved);
+  for (const c of S.careers) {
+    c.players = c.players || [];
+    for (const p of c.players) { const u = await dbGet('photo:' + phKey(c, p)); if (u) PHOTOS[phKey(c, p)] = u; }
+  }
   V = active() ? 'home' : 'list';
   render();
   if (!window.TRIAL && 'serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});

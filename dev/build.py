@@ -1,10 +1,10 @@
 import json,base64,hashlib,os,shutil
 src='src'; d=json.load(open('leagues.json'))
 leagues='window.LEAGUES='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n'
-css=open(f'{src}/app.css').read(); js=open(f'{src}/app.js').read()
+css=open(f'{src}/app.css').read(); js=open(f'{src}/players.js').read()+open(f'{src}/app.js').read()
 FONT='<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Serif+JP:wght@900&family=Noto+Sans+JP:wght@400;700&display=swap">'
 os.makedirs('dist',exist_ok=True)
-files=['app.css','app.js','icon-180.png','icon-192.png','icon-512.png','head-list.jpg','head-home.jpg','head-new.jpg','head-hist.jpg']
+files=['app.css','players.js','app.js','icon-180.png','icon-192.png','icon-512.png','head-list.jpg','head-home.jpg','head-new.jpg','head-hist.jpg']
 for f in files: shutil.copy(f'{src}/{f}',f'dist/{f}')
 open('dist/leagues.js','w').write(leagues)
 html=f'''<!doctype html>
@@ -24,6 +24,7 @@ html=f'''<!doctype html>
 </head><body>
 <div id="app"></div><div id="toast" role="status"></div>
 <script src="leagues.js"></script>
+<script src="players.js"></script>
 <script src="app.js"></script>
 </body></html>
 '''
@@ -42,7 +43,7 @@ self.addEventListener('fetch',e=>{{
   if(/fonts\\.(googleapis|gstatic)\\.com$/.test(u.hostname))e.respondWith(caches.open('gb-font').then(c=>c.match(e.request).then(r=>r||fetch(e.request).then(n=>{{c.put(e.request,n.clone());return n;}}))));
 }});
 ''')
-open('dist/README.md','w').write("# Gaffer's Book\nFC監督キャリアの記録帳（個人用）。記録は端末の中だけに保存し、このリポジトリには含まれない。\n")
+open('dist/README.md','w').write("# Gaffer's Book\nFC監督キャリアの記録帳（個人用）。記録は端末の中だけに保存し、このリポジトリには含まれない。\n\n## 開発用\n`dev/` にソースがある。`cd dev && python3 build.py` で `dev/dist/` を作り、中身をリポジトリ直下にコピーする。\n`dev/e2e.py` と `dev/e2e_players.py` は画面操作の確認（Playwright）。\n")
 # single-file trial copy
 b=lambda f,t:f'data:{t};base64,'+base64.b64encode(open(f'{src}/{f}','rb').read()).decode()
 img={n:b(n+'.jpg','image/jpeg') for n in ('head-list','head-home','head-new','head-hist')}

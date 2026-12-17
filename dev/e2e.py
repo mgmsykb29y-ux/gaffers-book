@@ -46,6 +46,6 @@ try:
     # offline
     g.wait_for_function('navigator.serviceWorker.controller!==null',timeout=15000); cx.set_offline(True); g.reload(); g.wait_for_timeout(800); assert g.locator('.career').count()+g.locator('.hero').count()>0; print('offline ok')
     # trial build
-    t=cx2.new_page(); t.goto('file:///home/claude/app/trial.html'); t.wait_for_timeout(500); t.screenshot(path='shots/13_trial.png'); print('trial', t.locator('.hero').count())
+    t=cx2.new_page(); t.goto('file:///home/claude/gaffers-book/dev/trial.html'); t.wait_for_timeout(500); t.screenshot(path='shots/13_trial.png'); print('trial', t.locator('.hero').count())
     print('errors',errs[:6]); b.close()
 finally: srv.terminate()
