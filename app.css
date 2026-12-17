@@ -141,3 +141,54 @@ details summary{font-weight:700;cursor:pointer;min-height:24px}
 .scorepick>div{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
 .scorepick button{min-height:44px;border:1px solid var(--hair);border-radius:3px;background:var(--panel);font-family:'Bebas Neue','Oswald',sans-serif;font-size:22px;padding:0}
 .scorepick button[aria-pressed="true"]{background:var(--gold);border-color:var(--gold);color:var(--bg)}
+/* ニュースとクラブ史 */
+.lead,.nrow{display:block;width:100%;text-align:left;padding:0;border:0;background:transparent}
+.lead img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:3px;display:block}
+.kick{display:block;font-size:11px;font-weight:700;color:var(--gold);letter-spacing:.06em;margin-top:6px}
+.headline{display:block;font-family:'Noto Serif JP','Hiragino Mincho ProN',serif;font-weight:900;line-height:1.45}
+.lead .headline{font-size:20px}
+.gala .headline{font-family:'Shippori Mincho B1','Noto Serif JP','Hiragino Mincho ProN',serif;font-weight:800}
+.lead.gala{border:1px solid var(--gold);border-radius:3px;padding:5px 5px 10px;box-shadow:inset 0 0 0 3px var(--bg),inset 0 0 0 4px var(--hair);background:var(--panel)}
+.lead.gala .kick,.lead.gala .headline{text-align:center}
+.nrow{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;border-bottom:1px solid var(--hair);padding:0 0 8px}
+.nrow img,.nrow .pen{width:96px;height:64px;object-fit:cover;border-radius:3px}
+.nrow .pen{display:flex;align-items:center;justify-content:center;border:1px solid var(--hair);color:var(--mu);font-size:12px}
+.nrow .kick{margin:0}.nrow .headline{font-size:14px}
+.artimg{margin:0 -16px;position:relative;padding-top:env(safe-area-inset-top)}.artimg>img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}
+.noimg{padding-top:calc(12px + env(safe-area-inset-top));display:flex}
+article{display:flex;flex-direction:column;gap:10px}article h1{font-size:24px}
+article.gala h1,article.gala .kick{text-align:center}
+.artscore{font-size:64px;text-align:center;color:var(--gold);line-height:1}
+.artbody{white-space:pre-line;line-height:1.9;font-size:15px}
+blockquote{margin:0;padding:8px 12px;border-left:2px solid var(--gold);font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+blockquote small{display:block;color:var(--mu)}
+.form{display:flex;gap:4px}
+.form i{font-style:normal}
+.chapter{display:flex;flex-direction:column;gap:10px;padding-bottom:18px;border-bottom:1px solid var(--hair)}
+.cimg{margin:0 -16px;position:relative;height:230px}
+.cimg img{width:100%;height:100%;object-fit:cover;display:block}
+.cimg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,var(--bg))}
+.cimg>div{position:absolute;z-index:1;left:16px;right:16px;bottom:2px;text-shadow:0 1px 10px var(--bg),0 0 4px var(--bg)}
+.cimg h2{font-size:24px}
+.won{display:flex;gap:8px;overflow-x:auto}
+figure{margin:0;min-width:0}
+.won figure{width:96px;flex-shrink:0;text-align:center}.won img{width:100%;border-radius:3px}
+.won figcaption,.cabinet figcaption{font-size:11px;font-weight:700;line-height:1.4;text-align:center}
+.cabinet{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cabinet figure{position:relative}.cabinet img{width:100%;border-radius:3px;display:block;border:1px solid var(--hair)}
+.cabinet b{position:absolute;right:8px;top:4px;font-size:30px;color:#e8cd92;text-shadow:0 2px 8px #000}
+.cabinet small{display:block;color:var(--mu);font-weight:400}
+.cabinet.dim{grid-template-columns:repeat(3,1fr)}.cabinet.dim img{filter:grayscale(1) brightness(.35)}.cabinet.dim figcaption{color:var(--mu);font-weight:400}
+.awards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.awards img{width:100%;border-radius:3px;display:block}
+.awards figcaption{font-size:12px;line-height:1.4;text-align:center}.awards small{display:block;font-size:10px;color:var(--mu)}
+.hall{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hall button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 6px 10px;border:1px solid var(--gold);border-radius:3px;background:var(--panel);box-shadow:inset 0 0 0 3px var(--panel),inset 0 0 0 4px var(--hair)}
+.hall img,.hall button>span{width:100%;aspect-ratio:4/5;object-fit:cover;border-radius:2px}
+.hall button>span{display:flex;align-items:center;justify-content:center;font-size:64px;color:var(--gold);background:var(--bg)}
+.hall small{font-size:10px;color:var(--mu)}
+.moment{display:flex;flex-direction:column;gap:5px}.moment>img{width:100%;border-radius:3px}
+.table.seasons>div{grid-template-columns:1fr 40px 32px 32px 32px}
+.table.seasons small{display:block;font-size:10px;color:var(--mu)}
+.rankn{display:inline-block;width:22px;color:var(--mu);font-size:18px}
+.chapter .stats .num{font-size:27px;white-space:nowrap}

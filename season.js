@@ -73,7 +73,7 @@ function vMatches(c) {
   ${older.map(n => `${sec(seasonLabel(c.ver, n), seasonMatches(c, n).length + '試合')}${seasonMatches(c, n).reverse().map(m => matchCard(c, m)).join('')}`).join('')}
   </main>`;
 }
-const newMatch = c => ({ id: uid(), round: null, season: c.season, comp: divName(c, myDiv(c)), ha: 'H', opp: '', gf: 0, ga: 0, goals: [], oppGoals: [], mom: null, momName: '', momRating: null, red: null, redName: '', special: false, note: '', et: false, pks: null, photo: false, isNew: true });
+const newMatch = c => ({ id: uid(), created: Date.now(), round: null, season: c.season, comp: divName(c, myDiv(c)), ha: 'H', opp: '', gf: 0, ga: 0, goals: [], oppGoals: [], mom: null, momName: '', momRating: null, red: null, redName: '', special: false, note: '', et: false, pks: null, photo: false, isNew: true });
 function sizeGoals() {
   const fit = (a, n, make) => { while (a.length < n) a.push(make()); a.length = n; };
   fit(MF.goals, MF.gf, () => ({ pid: null, name: '', min: '', ast: null, astName: '', kind: '' }));
@@ -347,7 +347,7 @@ function cleanSeason(raw) {
     extraClubs: (Array.isArray(raw.extraClubs) ? raw.extraClubs : []).slice(0, 100).map(x => str(x, 40)).filter(Boolean),
     extraComps: (Array.isArray(raw.extraComps) ? raw.extraComps : []).slice(0, 30).map(x => str(x, 30)).filter(Boolean),
     matches: arr(raw.matches, 3000).map(m => ({
-      id: id(m.id) || uid(), round: int(m.round, 1, 60), season: int(m.season, 1, 60, 1), comp: str(m.comp, 30), ha: ['H', 'A', 'N'].includes(m.ha) ? m.ha : 'H', opp: str(m.opp, 60), gf: int(m.gf, 0, 50, 0), ga: int(m.ga, 0, 50, 0),
+      id: id(m.id) || uid(), round: int(m.round, 1, 60), created: int(m.created, 0, 1e14, 0), season: int(m.season, 1, 60, 1), comp: str(m.comp, 30), ha: ['H', 'A', 'N'].includes(m.ha) ? m.ha : 'H', opp: str(m.opp, 60), gf: int(m.gf, 0, 50, 0), ga: int(m.ga, 0, 50, 0),
       goals: arr(m.goals, 50).map(g => ({ pid: id(g.pid), name: str(g.name, 30), min: min(g.min), ast: id(g.ast), astName: str(g.astName, 30), kind: kind(g.kind) })),
       oppGoals: arr(m.oppGoals, 50).map(g => ({ name: str(g.name, 30), min: min(g.min), kind: kind(g.kind) })),
       mom: id(m.mom), momName: str(m.momName, 30), momRating: real(m.momRating, 0, 10), red: id(m.red), redName: str(m.redName, 30), special: !!m.special, note: str(m.note, 600), et: !!m.et,

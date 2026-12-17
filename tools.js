@@ -156,7 +156,7 @@ const sameMatch = (c, m) => m.opp && c.matches.find(x => x.season === c.season &
 function commitMatch(c, m) {
   const old = sameMatch(c, m);
   const base = old || { ...newMatch(c), season: c.season };
-  const x = { ...base, comp: m.comp, round: m.round ?? base.round ?? null, ha: m.ha, opp: m.opp, gf: m.gf, ga: m.ga };
+  const x = { ...base, created: old ? old.created : Date.now(), comp: m.comp, round: m.round ?? base.round ?? null, ha: m.ha, opp: m.opp, gf: m.gf, ga: m.ga };
   for (const k of ['goals', 'oppGoals']) if (m[k].length) x[k] = m[k];
   for (const k of ['mom', 'momName', 'red', 'redName', 'note', 'special', 'pks']) if (m[k]) x[k] = m[k];
   if (m.et || m.pks) x.et = m.et || x.et;
