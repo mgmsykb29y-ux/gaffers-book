@@ -354,7 +354,7 @@ function cleanSeason(raw) {
       goals: arr(m.goals, 50).map(g => ({ pid: id(g.pid), name: str(g.name, 30), min: min(g.min), ast: id(g.ast), astName: str(g.astName, 30), kind: kind(g.kind) })),
       oppGoals: arr(m.oppGoals, 50).map(g => ({ name: str(g.name, 30), min: min(g.min), kind: kind(g.kind) })),
       mom: id(m.mom), momName: str(m.momName, 30), momRating: real(m.momRating, 0, 10), red: id(m.red), redName: str(m.redName, 30), special: !!m.special, note: str(m.note, 600), et: !!m.et,
-      date: /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : '', form: str(m.form, 12), lineup: cleanLineup(m.lineup), pks: Array.isArray(m.pks) ? [int(m.pks[0], 0, 50, 0), int(m.pks[1], 0, 50, 0)] : null, photo: !!m.photo
+      ...(Array.isArray(m.sns) && m.sns.length ? { sns: arr(m.sns, 30).map(p => ({ who: ['official', 'player', 'reporter', 'fan'].includes(p.who) ? p.who : 'fan', name: str(p.name, 30), text: str(p.text, 300), time: str(p.time, 12) })).filter(p => p.text) } : {}), date: /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : '', form: str(m.form, 12), lineup: cleanLineup(m.lineup), pks: Array.isArray(m.pks) ? [int(m.pks[0], 0, 50, 0), int(m.pks[1], 0, 50, 0)] : null, photo: !!m.photo
     })),
     transfers: arr(raw.transfers, 1000).map(t => ({
       id: id(t.id) || uid(), season: int(t.season, 1, 60, 1), kind: t.kind === 'out' ? 'out' : 'in', type: [...IN_TYPES, ...OUT_TYPES].includes(t.type) ? t.type : '完全', window: t.window === '冬' ? '冬' : '夏',

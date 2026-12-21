@@ -126,6 +126,7 @@ function vPlayers(c) {
   return `<main>${seg('go', [['players', '名鑑'], ['transfers', '移籍']], 'players')}
   ${all.length ? `<div class="stats four"><div><div class="num">${all.length}</div><div class="mu">人数</div></div><div><div class="num">${ages.length ? avg(ages).toFixed(1) : '―'}</div><div class="mu">平均年齢</div></div><div><div class="num">${ovrs.length ? avg(ovrs).toFixed(1) : '―'}</div><div class="mu">平均OVR</div></div><div><div class="num">${money(c, total)}</div><div class="mu">総市場価値</div></div></div>` : ''}
   <div class="row two"><button class="primary" data-act="padd">＋ 選手を追加</button><button class="line gold" data-act="bulk">まとめて登録</button></div>
+  ${all.length ? `<div class="row two"><label class="line">写真をまとめて登録<input type="file" accept="image/*" multiple data-ch="pphotos" hidden></label><button class="line" data-act="pprompt">宣材写真の指示文</button></div>` : ''}
   ${all.length ? `${seg('pgroup', [['', '全て'], ...GROUPS.map(g => [g[0], g[0]])], PL.group)}
   ${det && det[2].length > 1 ? seg('ppos', [['', det[0] + '全部'], ...det[2].map(x => [x, x])], PL.pos) + (PL.pos ? '<p class="mu">サブポジションの選手も含みます</p>' : '') : ''}
   <div class="row two"><button class="line row" data-act="psort"><span class="mu">並べ替え</span><span>${SORTS.find(x => x[0] === PL.sort)[1]}　▾</span></button><button class="line row" data-act="pcol"><span class="mu">右の数字</span><span>${colName}　▾</span></button></div>
@@ -395,6 +396,12 @@ async function playerAct(a, v, c) {
     else if (r === 'img') return app_cd(c);
     else if (r === 'del') return playerAct('pdelete', null, c);
   }
+  else if (a === 'pprompt') {
+    const rows = squad(c).map(p => `${p.num ?? '―'}番 ${p.name}／${POSJA[p.pos] || p.pos}／${ageOf(c, p) != null ? ageOf(c, p) + '歳' : '年齢おまかせ'}／${p.nat || '国籍おまかせ'}${p.height ? '／身長' + p.height + 'cm' : ''}`).join('\n');
+    const text = `サッカークラブ「${c.club}」の架空の選手たちの宣材写真（顔写真）を、1人ずつ画像で作ってください。\n\n【共通の条件】\n・胸から上、正面よりやや斜め、無表情か軽い笑顔\n・背景はクラブカラー（${c.color}）の無地のスタジオ背景\n・服は、ロゴや文字の入っていない無地のトレーニングシャツ\n・実在の人物には似せない。全員、別人に見えるようにする\n・正方形、同じ光・同じ構図でそろえる\n・GKだけ、肩にグローブが見えてもよい\n\n【選手】番号 名前／ポジション／年齢／国籍／身長\n${rows}\n\n【出力】1人ずつ画像にして、ファイル名を「背番号.png」（例：10.png）にしてください。全員分が終わったら、画像を全部まとめて保存します。`;
+    try { await navigator.clipboard.writeText(text); toast('指示文をコピーしました。画像が作れるAIに貼ってください'); }
+    catch (_) { await ask('指示文', text.slice(0, 1500), [['', '閉じる']]); }
+  }
   else if (a === 'psort') { const r = await wheel({ title: '並べ替え', options: () => SORTS, value: PL.sort }); if (r) { PL.sort = r; render(true); } }
   else if (a === 'padd') { PF = S.drafts[c.id] ? { ...newPlayer(), ...S.drafts[c.id] } : newPlayer(); go('pform'); if (S.drafts[c.id]) toast('前回の入力の続きです'); }
   else if (a === 'pedit2') { PF = editForm(c, player(c, PID)); go('pform'); }
@@ -454,3 +461,19 @@ async function playerAct(a, v, c) {
 }
 /* 追加の入力は自動で下書き保存 */
 function draft(c) { if (PF && !PF.id) { S.drafts[c.id] = JSON.parse(JSON.stringify(PF)); save(false); } }
+
+/* 写真をまとめて：ファイル名の「背番号」か「名前」で選手に合わせる */
+const flat = x => String(x).normalize('NFKC').toLowerCase().replace(/[^a-z0-9ぁ-んァ-ヶ一-龠]/g, '');
+async function bulkPhotos(c, files) {
+  const list = squad(c), ok = [], miss = [];
+  for (const f of files) {
+    const base = f.name.replace(/\.[^.]+$/, ''), key = flat(base), num = (base.normalize('NFKC').match(/^\D{0,3}(\d{1,2})(?!\d)/) || [])[1];
+    let p = null;
+    if (num) p = list.find(x => x.num === +num);
+    if (!p) p = list.find(x => [x.name, x.nick, ...x.name.split(/[\s.]+/).filter(w => w.length >= 2)].filter(Boolean).some(n => key.includes(flat(n))));
+    if (!p) { miss.push(f.name); continue; }
+    try { const u = await shrink(f, 1000); await dbSet('photo:' + phKey(c, p), u); PHOTOS[phKey(c, p)] = u; ok.push(p.name); } catch (_) { miss.push(f.name); }
+  }
+  save(); render(true);
+  toast(ok.length + '人の写真を登録しました' + (miss.length ? '。合わない' + miss.length + '枚：' + miss.slice(0, 3).join('、') : ''));
+}

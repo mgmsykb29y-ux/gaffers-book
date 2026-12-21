@@ -184,7 +184,7 @@ function vArticle(c) {
   ${n.ref && n.ref[0] === 'match' ? `<button class="primary" data-act="cd_open" data-v="match:${esc(n.ref[1])}">この試合を画像にする</button>` : n.ref && n.ref[0] === 'transfer' ? `<button class="primary" data-act="cd_open" data-v="transfer:${esc(n.ref[1])}">移籍発表の画像にする</button>` : n.trophy ? `<button class="primary" data-act="cd_open" data-v="trophy:${esc(n.key.slice(3))}">トロフィーの画像にする</button>` : ''}
   ${n.ref && n.ref[0] === 'match' ? `<button class="line gold" data-act="mx_open" data-v="${esc(n.ref[1])}">この試合の記録を開く</button>` : ''}
   ${n.cat === 'diary' && !n.former ? `<button class="line gold" data-act="nw_dedit" data-v="${esc(n.ref[1])}">日記を直す</button>`
-    : `<div class="row two"><button class="line" data-act="nw_edit">記事を書き直す</button><button class="line" data-act="nw_hide">この記事を隠す</button></div>${n.edited ? '<button class="line" data-act="nw_reset">自動の文章に戻す</button>' : ''}`}</main>`;
+    : `<button class="line gold" data-act="nw_ai">AIで書き直す依頼文をコピー</button><div class="row two"><button class="line" data-act="nw_edit">記事を書き直す</button><button class="line" data-act="nw_hide">この記事を隠す</button></div>${n.edited ? '<button class="line" data-act="nw_reset">自動の文章に戻す</button>' : ''}`}</main>`;
 }
 
 const PHRASES = ['手応えのある内容だった。', '選手たちを誇りに思う。', '課題が残る試合だった。', '次は必ず勝つ。', 'サポーターの声援に救われた。', '若い選手が成長している。', '補強の効果が出てきた。', '怪我人が心配だ。', '優勝が見えてきた。', '一戦ずつ戦うだけだ。'];
@@ -253,10 +253,6 @@ function vHome(c) {
   ${stale && !window.TRIAL ? `<div class="box hi"><b>${S.lastBackup ? '前回のバックアップの後に変更があります' : 'まだバックアップがありません'}</b><p class="mu">ファイルに書き出しておくと、消えても戻せます。</p><button class="primary" data-act="export">バックアップを書き出す</button></div>` : ''}
   </main>`;
 }
-function vSocial(c) {
-  return `<main>${hero('head-new', 'CLUB SOCIAL', 'SNS')}<div class="box"><p>公式・選手・番記者・ファンの投稿が、試合の流れで並ぶ画面です。第3段階で作ります。</p><p class="mu">記録から投稿を自動で作り、気に入った試合は、依頼文をコピーしてAIで自然な文に差し替えられるようにします。</p></div></main>`;
-}
-
 /* ---------- クラブ史の集計 ---------- */
 /* シーズンごとの成績。入力した通算を正とし、なければ試合の記録から数える */
 function seasonInfo(c, n) {
@@ -429,6 +425,11 @@ function vHistory(c) {
 /* ---------- 操作。扱ったら true ---------- */
 async function historyAct(a, v, c) {
   if (a === 'nw_open') { NK = v; go('article'); }
+  else if (a === 'nw_ai') {
+    const n = newsList(c, true).find(x => x.key === NK); if (!n) return true;
+    const text = `サッカークラブ「${c.club}」の記録アプリに載せる、記事を書き直してください。下の事実だけを使い、嘘の事実は足さないでください。雑誌のコラムのように、見出し1行と本文（3〜5文）にしてください。コードブロックの中に本文だけを出し、1行目を見出しにしてください。\n\n【今の記事】\n${n.title}\n${n.body}${n.score ? '\nスコア：' + n.score : ''}${n.note ? '\n監督のメモ：' + n.note : ''}`;
+    try { await navigator.clipboard.writeText(text); toast('依頼文をコピーしました。返ってきた文は「記事を書き直す」に貼ってください'); } catch (_) { await ask('依頼文', text.slice(0, 1500), [['', '閉じる']]); }
+  }
   else if (a === 'nw_all') { NF = 'all'; NS = 0; go('news'); }
   else if (a === 'nw_season') { NF = 'all'; NS = +v; go('news'); }
   else if (a === 'nw_filter') { NF = v; render(true); }

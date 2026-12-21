@@ -1,6 +1,6 @@
 'use strict';
 /* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js、記録は season.js） */
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };
@@ -371,6 +371,7 @@ document.addEventListener('click', async e => {
   }
   if (c && await playerAct(a, v, c)) return;
   if (c && await lineupAct(a, v, c)) return;
+  if (c && await socialAct(a, v, c)) return;
   if (c && await seasonAct(a, v, c)) return;
   if (c && await toolAct(a, v, c)) return;
   if (c && await historyAct(a, v, c)) return;
@@ -430,10 +431,12 @@ document.addEventListener('change', async e => {
   const c = active();
   if (k === 'season') { F.season = +t.value; return render(true); }
   if (k === 'fs_season') { SEL.season = +t.value; SEL.comp = 'all'; return render(true); }
+  if (k === 'sn_match') { SNM = t.value; return render(true); }
   if (k === 'fs_comp') { SEL.comp = t.value; return render(true); }
   if (k === 'pos') { P.position = +t.value; return; }
   if (k === 'sseason') { SF = statsForm(c, player(c, PID), +t.value); return render(true); }
   if (k === 'posy') { player(c, PID).posY = +t.value; save(); return render(true); }
+  if (k === 'pphotos') { const c = active(); await bulkPhotos(c, [...t.files]); t.value = ''; return; }
   const file = t.files && t.files[0]; if (!file) return;
   if (k === 'import') { await importBackup(file); t.value = ''; return; }
   try {
