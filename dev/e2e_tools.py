@@ -42,7 +42,7 @@ FAカップ リーズ 1-1 PK4-3 林 88分(PK) メモ:劇的な勝利
     m=st()['matches'][-1]; assert m['round']==6 and m['gf']==2 and [x['name'] for x in m['goals']]==['J. Mateta','J. Mateta'] and g.evaluate('QK.round')==7 and g.evaluate('QK.ha')=='A'; print('quick ok')
     # transfers
     act('im_open') if g.locator('[data-act=im_open]').count() else g.locator('nav button',has_text='ホーム').click()
-    g.locator('nav button',has_text='移籍').click(); act('im_open','transfers'); g.fill('[data-in=text]','加入 佐藤 ST 21歳 OVR72 €20M アーセナル\n退団 ピノ €35M レアル 冬\n放出 いない人'); tap('読み取る'); S('k04_tr'); R=g.evaluate('IM.rows')
+    g.evaluate("go('transfers')"); act('im_open','transfers'); g.fill('[data-in=text]','加入 佐藤 ST 21歳 OVR72 €20M アーセナル\n退団 ピノ €35M レアル 冬\n放出 いない人'); tap('読み取る'); S('k04_tr'); R=g.evaluate('IM.rows')
     assert R[0]['name']=='佐藤' and R[0]['club']=='Arsenal' and R[0]['fee']==20 and R[1]['name']=='Y. Pino' and R[1]['club']=='Real Madrid' and R[1]['window']=='冬' and R[2]['error'],R
     act('im_row','2'); g.locator('dialog button',has_text='この行を外す').click(); tap('件を保存する'); c=st(); assert len(c['transfers'])==2 and {x['name']:x for x in c['players']}['Y. Pino']['left']; print('transfers ok')
     # table in Japanese + prompts

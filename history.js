@@ -165,7 +165,7 @@ function vNews(c) {
   const hidden = newsList(c, true).filter(n => n.hidden).length;
   let last = 0;
   const rows = list.map((n, i) => { const h = n.season !== last ? sec(seasonLabel(c.ver, n.season), n.season + 'シーズン目') : ''; last = n.season; return h + (i === 0 ? newsLead(c, n) : newsRow(c, n)); }).join('');
-  return `<main>${hero('head-new', 'CLUB NEWS', 'ニュースと日記', NS ? 'history' : 'home')}
+  return `<main>${hero('head-new', 'CLUB NEWS', 'ニュースと日記', NS ? 'history' : '')}
   ${seg('nw_filter', [['all', 'すべて'], ['match', '試合'], ['transfer', '移籍'], ['season', 'シーズン'], ['diary', '日記']], NF)}
   <button class="primary" data-act="nw_diary">監督日記を書く</button>
   ${rows || '<div class="box"><p>この分類の記事はまだありません。</p></div>'}
@@ -204,29 +204,57 @@ function vDiary(c) {
 function formDots(list) {
   return list.length ? `<div class="form">${list.slice(-5).map(m => `<i class="res ${resultOf(m)[1]}">${resultOf(m)[0]}</i>`).join('')}</div>` : '';
 }
+/* シーズンと大会の絞り込み（ホームなどの上に出す） */
+let SEL = { season: null, comp: 'all' };
+const selSeason = c => (SEL.season && SEL.season >= firstSeason(c) && SEL.season <= c.season) ? SEL.season : c.season;
+const selMatches = c => { const n = selSeason(c); return seasonMatches(c, n).filter(m => SEL.comp === 'all' || m.comp === SEL.comp); };
+function filterBar(c) {
+  const n = selSeason(c), seasons = allSeasons(c).map(x => x.n).reverse(), comps = [...new Set(seasonMatches(c, n).map(m => m.comp))];
+  const comp = comps.includes(SEL.comp) ? SEL.comp : 'all';
+  return `<div class="filters"><label>シーズン<select class="field" data-ch="fs_season" aria-label="シーズン">${seasons.map(x => `<option value="${x}" ${x === n ? 'selected' : ''}>${esc(seasonLabel(c.ver, x))}</option>`).join('')}</select></label><label>大会<select class="field" data-ch="fs_comp" aria-label="大会"><option value="all">全大会</option>${comps.map(x => `<option ${x === comp ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></label></div>`;
+}
+const resWord = m => m.gf > m.ga ? '勝利' : m.gf < m.ga ? '敗戦' : '引き分け';
+function latestCard(c, m) {
+  const news = newsList(c).find(n => n.ref && n.ref[0] === 'match' && n.ref[1] === m.id), img = news ? newsImage(c, news) : '';
+  const home = m.ha !== 'A', left = home ? c.club : m.opp, right = home ? m.opp : c.club, sc = home ? [m.gf, m.ga] : [m.ga, m.gf];
+  return `<section class="latest"><div class="lt">${img ? `<img src="${esc(img)}" alt="">` : '<span></span>'}<div class="lx"><small>LATEST MATCH</small><span>${m.round ? '第' + m.round + '節　' : ''}${esc(m.comp)}　${esc(venue(m))}</span><b>${esc(news ? news.title : m.gf + '–' + m.ga + '、' + resWord(m))}</b></div></div>
+  <div class="vs3"><span>${esc(left)}</span><span class="num">${sc[0]}<small>–</small>${sc[1]}</span><span>${esc(right)}</span></div>
+  <div class="lb"><button data-act="mx_open" data-v="${esc(m.id)}">試合詳細</button><button data-act="cd_open" data-v="match:${esc(m.id)}">画像にする</button>${news ? `<button data-act="nw_open" data-v="${esc(news.key)}">ニュース</button>` : '<button data-act="nw_all">ニュース一覧</button>'}</div></section>`;
+}
 function vHome(c) {
-  const i = divIndex(c, c.club), stale = S.changedAt > S.lastBackup, rank = myRank(c);
-  const list = seasonMatches(c, c.season), r = record(list), last = list[list.length - 1];
+  const i = divIndex(c, c.club), stale = S.changedAt > S.lastBackup, n = selSeason(c), info = seasonInfo(c, n);
+  const list = selMatches(c), last = list[list.length - 1], r = record(list), games = info.w + info.d + info.l;
   const titles = [c, ...(c.former || [])].reduce((a, x) => a + x.past.reduce((b, p) => b + p.trophies.length, 0), 0);
-  const news = newsList(c);
-  return `<main>${hero('head-home', c.ver + '・' + seasonLabel(c.ver, c.season), c.club, 'list')}
-  <div class="row"><span class="row">${badge(c)}<span><b>${esc(c.manager || '監督名は未入力')}</b><br><span class="mu">${esc(COUNTRIES[c.country])}　${esc(divName(c, i))}</span></span></span><button class="line" data-act="go" data-v="settings">設定</button></div>
-  ${sec('最新ニュース', '')}
-  ${news.length ? newsLead(c, news[0]) + news.slice(1, 3).map(n => newsRow(c, n)).join('') : ''}
-  <div class="row two"><button class="line gold" data-act="nw_all">ニュース一覧</button><button class="line" data-act="nw_diary">監督日記を書く</button></div>
-  ${sec('直近の試合', list.length ? r.w + '勝 ' + r.d + '分 ' + r.l + '敗' : '')}
-  ${last ? formDots(list) + matchCard(c, last) : '<p class="mu">今季の試合はまだ記録していません。</p>'}
+  const news = newsList(c).filter(x => x.season === n);
+  let pts = info.w * 3 + info.d; if (n === c.season && !c.ended) { const me = standings(c).find(x => x.n === c.club); if (me && me.p) pts = me.pts; }
+  const rounds = seasonMatches(c, n).reduce((a, m) => Math.max(a, m.round || 0), 0), gd = info.gf - info.ga;
+  const form5 = list.slice(-5);
+  return `<main>${filterBar(c)}
+  <p class="mu">${esc(c.manager || '監督名は未入力')}　${esc(COUNTRIES[c.country])}　${esc(divName(c, i))}</p>
+  ${last ? latestCard(c, last) : `<div class="box"><p>${n === c.season ? '今季の試合はまだ記録していません。' : 'この条件の試合はありません。'}</p></div>`}
   <div class="row two"><button class="primary" data-act="qk_open">＋ 結果を入力</button><button class="line gold" data-act="im_open">写真・メモから</button></div>
-  ${sec('今季')}
-  <div class="stats"><div><div class="num">${c.season}</div><div class="mu">シーズン目</div></div><div><div class="num">${rank ? rank + '<small>位</small>' : '―'}</div><div class="mu">今の順位</div></div><div><div class="num">${titles}</div><div class="mu">通算タイトル</div></div></div>
-  <button class="line row" data-act="go" data-v="table"><span>順位表</span><span>›</span></button>
-  <button class="line row" data-act="go" data-v="players"><span>選手名鑑</span><span>${c.players.filter(inSquad).length}人　›</span></button>
+  <section class="sumcard"><div><small>${esc((info.division != null ? divName(c, info.division) : '').toUpperCase())} · ${esc(seasonLabel(c.ver, n))}</small><div class="big">${info.position ? info.position + '位' : '―'}</div><p>${rounds ? '第' + rounds + '節' : games + '試合'}時点</p></div>
+  <div class="pts"><b class="num">${pts}</b> 勝点<p>${games}試合 · ${info.w}勝 ${info.d}分 ${info.l}敗</p><p>得失点差 ${gd > 0 ? '+' : ''}${gd}</p></div></section>
+  <button class="line row" data-act="go" data-v="table"><span>順位表を見る</span><span>›</span></button>
+  ${form5.length ? `<section class="formbox"><div class="row"><h2>直近${form5.length}試合の調子</h2><span class="mu">${SEL.comp === 'all' ? '全大会' : esc(SEL.comp)}</span></div>
+  <div class="formrow">${form5.map(m => { const [t, k] = resultOf(m); return `<button data-act="mx_open" data-v="${esc(m.id)}" aria-label="${esc(m.opp)} ${m.gf}対${m.ga} ${t}"><i class="res ${k}">${t}</i><b>${m.gf}–${m.ga}</b><span>${esc(m.opp)}</span><span>${m.round ? '第' + m.round + '節' : esc(m.comp)}</span></button>`; }).join('')}</div>
+  <div class="row"><b>${form5.filter(m => m.gf > m.ga).length}勝 ${form5.filter(m => m.gf === m.ga).length}分 ${form5.filter(m => m.gf < m.ga).length}敗</b><span class="mu">${form5.reduce((a, m) => a + m.gf, 0)}得点 / ${form5.reduce((a, m) => a + m.ga, 0)}失点</span></div></section>` : ''}
+  <button class="entry" data-act="go" data-v="history"><span><small>SEASON REVIEW · ${esc(seasonLabel(c.ver, n))}</small><b>シーズンを振り返る</b><span class="mu" style="display:block;font-size:12px">物語・トロフィー室・データ</span></span><span>›</span></button>
+  ${sec('クラブニュース', '')}
+  ${news.length ? newsLead(c, news[0]) + news.slice(1, 3).map(x => newsRow(c, x)).join('') : '<p class="mu">記録を入れると、ニュースが自動で作られます。</p>'}
+  <div class="row two"><button class="line gold" data-act="nw_all">ニュース一覧</button><button class="line" data-act="nw_diary">監督日記を書く</button></div>
+  <button class="entry" data-act="go" data-v="players"><span><small>THE SQUAD</small><b>選手名鑑を見る</b></span><span class="mu">${c.players.filter(inSquad).length}人　›</span></button>
+  ${sec('記録と管理', '通算タイトル ' + titles)}
+  <button class="line row" data-act="go" data-v="list"><span>キャリア一覧・切り替え</span><span>›</span></button>
   <button class="line row" data-act="members"><span>ディビジョンの顔ぶれ</span><span>${c.divisions[i].length}クラブ　›</span></button>
   <button class="line row" data-act="cd_open"><span>画像にして友達に見せる</span><span>›</span></button>
   <button class="line row" data-act="mv_start"><span>監督の移籍（別のクラブへ）</span><span>›</span></button>
   <button class="line row gold" data-act="se_start"><span>シーズンを終える</span><span>${S.drafts['se:' + c.id] ? '入力の続き　›' : '›'}</span></button>
   ${stale && !window.TRIAL ? `<div class="box hi"><b>${S.lastBackup ? '前回のバックアップの後に変更があります' : 'まだバックアップがありません'}</b><p class="mu">ファイルに書き出しておくと、消えても戻せます。</p><button class="primary" data-act="export">バックアップを書き出す</button></div>` : ''}
   </main>`;
+}
+function vSocial(c) {
+  return `<main>${hero('head-new', 'CLUB SOCIAL', 'SNS')}<div class="box"><p>公式・選手・番記者・ファンの投稿が、試合の流れで並ぶ画面です。第3段階で作ります。</p><p class="mu">記録から投稿を自動で作り、気に入った試合は、依頼文をコピーしてAIで自然な文に差し替えられるようにします。</p></div></main>`;
 }
 
 /* ---------- クラブ史の集計 ---------- */

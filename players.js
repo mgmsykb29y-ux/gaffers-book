@@ -9,7 +9,7 @@ const NATIONS = ['イングランド', 'スコットランド', 'ウェールズ
 const SORTS = [['num', '背番号順'], ['ovr', 'OVRが高い順'], ['age', '年齢が若い順'], ['value', '市場価値が高い順'], ['goals', '得点が多い順'], ['assists', 'アシストが多い順'], ['apps', '出場が多い順'], ['name', '名前順']];
 
 const PHOTOS = {};           // 'キャリアID:選手ID' → dataURL（本体とは別に保存）
-let PL = { group: '', pos: '', view: 'stats', sort: 'num' };
+let PL = { group: '', pos: '', view: 'stats', sort: 'num', col: 'age' };
 let PF = null;               // 選手の入力中
 let SF = null;               // シーズン成績の入力中
 let BK = null;               // まとめて登録
@@ -86,6 +86,7 @@ function fieldWheel(c, key) {
   return {
     num: { title: '背番号', options: () => nums(range(1, 99)), def: 10 },
     age: { title: '年齢', options: () => nums(range(15, 45), '歳'), def: 22 },
+    weight: { title: '体重', options: () => nums(range(45, 130), 'kg'), def: 75 },
     height: { title: '身長', options: () => nums(range(150, 210), 'cm'), def: 180 },
     ovr: { title: 'OVR', options: () => nums(range(40, 99)), def: 70 },
     value: { title: '市場価値', options: () => [[null, '未入力'], ...MONEY.map(v => [v, money(c, v)])], def: 10, manual: c.currency },
@@ -96,46 +97,41 @@ function fieldWheel(c, key) {
     }
   }[key];
 }
-const fieldValue = () => ({ num: PF.num, age: PF.age, height: PF.height, ovr: PF.ovr, value: PF.value, fee: PF.fee, nat: PF.nat });
+const fieldValue = () => ({ num: PF.num, age: PF.age, height: PF.height, weight: PF.weight, ovr: PF.ovr, value: PF.value, fee: PF.fee, nat: PF.nat });
 
-/* ---------- 名鑑 ---------- */
+/* ---------- 名鑑（Fotmob型） ---------- */
+const ISO = { 'アイルランド': 'IE', 'フランス': 'FR', 'スペイン': 'ES', 'ドイツ': 'DE', 'イタリア': 'IT', 'ポルトガル': 'PT', 'オランダ': 'NL', 'ベルギー': 'BE', 'デンマーク': 'DK', 'ノルウェー': 'NO', 'スウェーデン': 'SE', 'クロアチア': 'HR', 'セルビア': 'RS', 'ポーランド': 'PL', 'ウクライナ': 'UA', 'トルコ': 'TR', 'ブラジル': 'BR', 'アルゼンチン': 'AR', 'ウルグアイ': 'UY', 'コロンビア': 'CO', 'アメリカ': 'US', 'メキシコ': 'MX', 'モロッコ': 'MA', 'セネガル': 'SN', 'ナイジェリア': 'NG', 'ガーナ': 'GH', 'コートジボワール': 'CI', '日本': 'JP', '韓国': 'KR', 'オーストラリア': 'AU', 'カザフスタン': 'KZ', 'マリ': 'ML', 'ガンビア': 'GM', 'スイス': 'CH', 'オーストリア': 'AT', 'チェコ': 'CZ', 'カナダ': 'CA', 'エジプト': 'EG', 'カメルーン': 'CM', 'チリ': 'CL', 'ペルー': 'PE', 'エクアドル': 'EC', 'ベネズエラ': 'VE', 'パラグアイ': 'PY', 'スコットランド': 'GB-SCT', 'ウェールズ': 'GB-WLS', 'イングランド': 'GB-ENG' };
+const tagFlag = code => '\u{1F3F4}' + [...code.toLowerCase()].map(ch => String.fromCodePoint(0xE0000 + ch.charCodeAt(0))).join('') + '\u{E007F}';
+const flag = n => { const c = ISO[n]; if (!c) return ''; return c.includes('-') ? tagFlag(c.replace('GB-', 'GB').replace('SCT', 'SCT').replace('WLS', 'WLS').replace('ENG', 'ENG')) : String.fromCodePoint(...[...c].map(ch => 0x1F1E6 + ch.charCodeAt(0) - 65)); };
+const POSJA = { GK: 'ゴールキーパー', CB: 'センターバック', RB: '右サイドバック', LB: '左サイドバック', CDM: '守備的ミッドフィルダー', CM: 'セントラルミッドフィルダー', CAM: '攻撃的ミッドフィルダー', RM: '右ミッドフィルダー', LM: '左ミッドフィルダー', RW: '右ウイング', LW: '左ウイング', ST: 'ストライカー' };
+const PCOLS = [['age', '年齢'], ['ovr', 'OVR'], ['apps', '試合'], ['goals', 'ゴール'], ['assists', 'アシスト'], ['rating', '評価'], ['value', '市場価値']];
+const colVal = (c, p, k) => {
+  const s = statOf(p, c.season);
+  return k === 'age' ? (ageOf(c, p) ?? '―') : k === 'ovr' ? (p.ovr ?? '―') : k === 'rating' ? (s.rating != null ? s.rating.toFixed(1) : '―') : k === 'value' ? money(c, valueAt(p, c.season)) : s[k];
+};
+const squadOrder = c => {
+  const key = { num: p => p.num ?? 999, ovr: p => -(p.ovr ?? 0), age: p => ageOf(c, p) ?? 999, value: p => -(valueAt(p, c.season) ?? 0), goals: p => -statOf(p, c.season).goals, assists: p => -statOf(p, c.season).assists, apps: p => -statOf(p, c.season).apps }[PL.sort];
+  const cmp = (a, b) => key ? key(a) - key(b) || (a.name.localeCompare(b.name, 'ja')) : a.name.localeCompare(b.name, 'ja');
+  return GROUPS.map(([code, label, list]) => ({ code, label, rows: c.players.filter(inSquad).filter(p => list.includes(p.pos)).sort(cmp) }));
+};
 function vPlayers(c) {
   const all = c.players.filter(inSquad), avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
   const ages = all.map(p => ageOf(c, p)).filter(x => x != null), ovrs = all.map(p => p.ovr).filter(x => x != null);
   const total = Math.round(all.reduce((a, p) => a + (valueAt(p, c.season) || 0), 0) * 10) / 10;
-  const n = c.season;
-  const key = {
-    num: p => p.num ?? 999, ovr: p => -(p.ovr ?? 0), age: p => ageOf(c, p) ?? 999, value: p => -(valueAt(p, n) ?? 0),
-    goals: p => -statOf(p, n).goals, assists: p => -statOf(p, n).assists, apps: p => -statOf(p, n).apps
-  }[PL.sort];
-  const shown = all.filter(p => !PL.pos || p.pos === PL.pos || p.subs.includes(PL.pos));
-  const cells = p => {
-    const s = statOf(p, n);
-    if (PL.view === 'attr') return (p.pos === 'GK' ? ATTR_GK : ATTR).map((l, i) => [l, p.attrs[i] ?? '―', p.attrs[i]]);
-    if (PL.view === 'info') return [['年齢', ageOf(c, p) ?? '―'], ['身長', p.height ?? '―'], ['利き足', p.foot || '―'], ['市場価値', money(c, valueAt(p, n))]];
-    return [['出場', s.apps], ['得点', s.goals], ['アシスト', s.assists], ['評価', s.rating != null ? s.rating.toFixed(1) : '―'], ...(p.pos === 'GK' ? [['無失点', s.cs]] : [])];
-  };
-  const row = p => `<button class="pcard" data-act="popen" data-v="${esc(p.id)}">
-    <span class="ptop"><span class="num pno">${p.num ?? '―'}</span>${face(c, p)}<span class="pname"><b>${esc(p.name)} <small>${markIcons(c, p)}</small></b><span class="mu">${esc([p.nat, ageOf(c, p) != null ? ageOf(c, p) + '歳' : ''].filter(Boolean).join('・'))}</span><span class="chips"><i class="on">${p.pos}</i>${p.subs.map(x => `<i>${x}</i>`).join('')}</span></span><span class="ovr"><span class="num">${p.ovr ?? '―'}</span><small>OVR</small></span></span>
-    <span class="cells${PL.view === 'attr' ? ' tight' : ''}">${cells(p).map(([l, v, a]) => `<span><small>${l}</small><b class="${a >= 80 ? 'hi' : a != null && a < 50 ? 'lo' : ''}">${v}</b></span>`).join('')}</span></button>`;
-  const groups = GROUPS.filter(g => !PL.group || g[0] === PL.group).map(([code, label, list]) => {
-    const rows = shown.filter(p => PL.pos ? true : list.includes(p.pos))
-      .sort((a, b) => key ? key(a) - key(b) : a.name.localeCompare(b.name, 'ja'));
-    return { code, label, rows };
-  });
-  const listHtml = PL.pos ? `${sec(PL.pos, shown.length + '人')}${[...shown].sort((a, b) => key ? key(a) - key(b) : a.name.localeCompare(b.name, 'ja')).map(row).join('')}`
-    : groups.filter(g => g.rows.length).map(g => `${sec(g.code + '　' + g.label, g.rows.length + '人')}${g.rows.map(row).join('')}`).join('');
+  const colName = PCOLS.find(x => x[0] === PL.col)[1];
+  const row = p => `<button class="prow" data-act="popen" data-v="${esc(p.id)}">${face(c, p)}<span class="pn"><b>${p.num ?? ''} ${esc(p.name)} <small class="mk">${markIcons(c, p)}</small></b><span>${flag(p.nat)} ${esc(p.nat || '')}${p.subs.length ? '　' + p.subs.join(' ') : ''}</span></span><span class="pv num2">${colVal(c, p, PL.col)}</span></button>`;
+  const order = squadOrder(c).filter(g => (!PL.group || g.code === PL.group) && g.rows.length && (!PL.pos || g.rows.some(p => p.pos === PL.pos || p.subs.includes(PL.pos))));
   const det = GROUPS.find(g => g[0] === PL.group);
-  return `<main>${hero('head-home', 'SQUAD', '選手名鑑')}
+  const lists = order.map(g => { const rows = PL.pos ? g.rows.filter(p => p.pos === PL.pos || p.subs.includes(PL.pos)) : g.rows; return rows.length ? `<section class="plist"><h3>${g.label}<small>${colName}</small></h3>${rows.map(row).join('')}</section>` : ''; }).join('');
+  return `<main>${seg('go', [['players', '名鑑'], ['transfers', '移籍']], 'players')}
   ${all.length ? `<div class="stats four"><div><div class="num">${all.length}</div><div class="mu">人数</div></div><div><div class="num">${ages.length ? avg(ages).toFixed(1) : '―'}</div><div class="mu">平均年齢</div></div><div><div class="num">${ovrs.length ? avg(ovrs).toFixed(1) : '―'}</div><div class="mu">平均OVR</div></div><div><div class="num">${money(c, total)}</div><div class="mu">総市場価値</div></div></div>` : ''}
   <div class="row two"><button class="primary" data-act="padd">＋ 選手を追加</button><button class="line gold" data-act="bulk">まとめて登録</button></div>
   ${all.length ? `${seg('pgroup', [['', '全て'], ...GROUPS.map(g => [g[0], g[0]])], PL.group)}
   ${det && det[2].length > 1 ? seg('ppos', [['', det[0] + '全部'], ...det[2].map(x => [x, x])], PL.pos) + (PL.pos ? '<p class="mu">サブポジションの選手も含みます</p>' : '') : ''}
-  ${seg('pview', [['stats', '今季の成績'], ['attr', '能力'], ['info', '情報']], PL.view)}
-  <button class="line row" data-act="psort"><span class="mu">並べ替え</span><span>${SORTS.find(x => x[0] === PL.sort)[1]}　▾</span></button>
-  ${listHtml || '<p class="mu">当てはまる選手がいません。</p>'}`
+  <div class="row two"><button class="line row" data-act="psort"><span class="mu">並べ替え</span><span>${SORTS.find(x => x[0] === PL.sort)[1]}　▾</span></button><button class="line row" data-act="pcol"><span class="mu">右の数字</span><span>${colName}　▾</span></button></div>
+  ${lists || '<p class="mu">当てはまる選手がいません。</p>'}`
     : '<div class="box"><p>まだ選手がいません。1人ずつ追加するか、「まとめて登録」で1行に1人ずつ書いて一度に登録します。</p></div>'}
-  ${c.players.some(p => !inSquad(p)) ? `${sec('クラブを離れた選手', 'レンタル中も含む')}<div class="list">${c.players.filter(p => !inSquad(p)).map(p => `<button data-act="popen" data-v="${esc(p.id)}"><span>${esc(p.name)}</span><span class="mu">${p.away ? 'レンタル中' : esc(seasonLabel(c.ver, p.left.season) + ' ' + p.left.type)}</span></button>`).join('')}</div>` : ''}
+  ${c.players.some(p => !inSquad(p)) ? `${sec('クラブを離れた選手', 'レンタル中も含む')}<section class="plist">${c.players.filter(p => !inSquad(p)).map(p => `<button class="prow" data-act="popen" data-v="${esc(p.id)}">${face(c, p)}<span class="pn"><b>${esc(p.name)}</b><span>${p.away ? 'レンタル中' : esc(seasonLabel(c.ver, p.left.season) + ' ' + p.left.type)}</span></span></button>`).join('')}</section>` : ''}
   </main>`;
 }
 
@@ -153,32 +149,84 @@ function valueChart(c, p) {
   const max = Math.max(...pts.map(n => p.values[n])) || 1, x = i => pts.length === 1 ? 179 : 40 + i * (278 / (pts.length - 1)), y = v => 112 - v / max * 82;
   return `<svg class="chart" viewBox="0 0 358 150" role="img" aria-label="市場価値の推移"><path d="M16 128H342" class="ring"/>${pts.length > 1 ? `<polyline points="${pts.map((n, i) => x(i) + ',' + y(p.values[n])).join(' ')}"/>` : ''}${pts.map((n, i) => `<circle cx="${x(i)}" cy="${y(p.values[n])}" r="4.5"/><text x="${x(i)}" y="${y(p.values[n]) - 10}" text-anchor="middle" class="v">${money(c, p.values[n])}</text><text x="${x(i)}" y="145" text-anchor="middle" class="l">${seasonLabel(c.ver, n)}</text>`).join('')}</svg>`;
 }
+let PT = 'profile', PCV = 'season';
+const PMAP = { ST: [50, 9], LW: [17, 14], RW: [83, 14], CAM: [50, 28], LM: [13, 40], RM: [87, 40], CM: [50, 46], CDM: [50, 60], LB: [14, 76], CB: [50, 78], RB: [86, 76], GK: [50, 92] };
+const pitchSvg = '<svg viewBox="0 0 100 133" preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="3" width="94" height="127"/><path d="M3 66.5H97"/><circle cx="50" cy="66.5" r="11"/><rect x="26" y="3" width="48" height="20"/><rect x="38" y="3" width="24" height="8"/><rect x="26" y="110" width="48" height="20"/><rect x="38" y="122" width="24" height="8"/></svg>';
+const nameOf = x => x.nick || x.name;
+function blurb(c, p) {
+  if (p.blurb) return p.blurb;
+  const n = c.season, s = statOf(p, n), age = ageOf(c, p), m = marks(c, p).map(x => x[1]);
+  const out = [`${age != null ? age + '歳の' : ''}${p.nat ? p.nat + '出身の' : ''}${POSJA[p.pos] || '選手'}。`];
+  if (s.apps) out.push(`${seasonLabel(c.ver, n)}は${s.apps}試合に出場し、${s.goals}得点${s.assists}アシストを記録している。`);
+  if (m.includes('得点王')) out.push('今季はチームの得点王。');
+  if (m.includes('アシスト王')) out.push('チームのアシスト王でもある。');
+  if (p.captain) out.push('キャプテンとしてチームを引っ張る。');
+  if (p.legend) out.push('クラブのレジェンドとして語り継がれている。');
+  if (p.loan) out.push('レンタル移籍で加わった。');
+  return out.join('');
+}
+const orderIds = c => squadOrder(c).flatMap(g => g.rows).map(p => p.id);
+const loanFromOf = (c, p) => { const t = [...c.transfers].reverse().find(x => x.pid === p.id && x.kind === 'in' && x.type === 'レンタル'); return t ? t.club : ''; };
+function seasonRows(c, p) {
+  const out = [];
+  for (let n = c.season; n >= firstSeason(c); n--) {
+    const s = playerSeason(c, p, n), has = p.stats[n] || s.goals || s.assists;
+    if (has) out.push({ club: c.club, label: seasonLabel(c.ver, n), n, apps: s.apps || 0, goals: s.goals || 0, assists: s.assists || 0, mins: s.mins, loan: p.loan && n === c.season, from: p.loan && n === c.season ? loanFromOf(c, p) : '', own: true });
+  }
+  for (const x of p.prior || []) out.push({ club: x.club, label: x.label, apps: x.apps, goals: x.goals, assists: x.assists, mins: x.mins, loan: !!x.from, from: x.from, youth: !!x.youth, own: false });
+  return out;
+}
+const crest = (c, r) => r.own ? badge(c) : `<span class="badge" style="--c:#6b6870">${esc(initials(r.club))}</span>`;
+function pTab(c, p) {
+  const n = c.season, s = statOf(p, n), gk = p.pos === 'GK';
+  if (PT === 'matches') {
+    const sn = selSeason(c), rows = seasonMatches(c, sn).filter(m => (SEL.comp === 'all' || m.comp === SEL.comp)).map(m => {
+      const ev = [];
+      for (const g of m.goals) { if (g.pid === p.id && g.kind !== 'OG') ev.push(['G', g.min]); if (g.ast === p.id) ev.push(['A', g.min]); }
+      if (m.mom === p.id) ev.push(['MOM', '']);
+      return ev.length ? { m, ev } : null;
+    }).filter(Boolean).reverse();
+    return `${filterBar(c)}<div class="box"><p class="mu">先発・ベンチ・出場時間は第2段階で入ります。いまは、得点・アシスト・MOMの試合を表示しています。</p></div>
+    <section class="plist">${rows.map(({ m, ev }) => `<button class="mrow" data-act="mx_open" data-v="${esc(m.id)}"><span><span class="mu">${m.round ? '第' + m.round + '節　' : ''}${esc(m.comp)}</span></span><span class="tag">${ev.map(([k, t]) => k + (t ? ' ' + t + "'" : '')).join('　')}</span><b>${esc(m.opp)}</b><span class="mu"><i class="res ${resultOf(m)[1]}">${resultOf(m)[0]}</i> ${m.gf}–${m.ga}　${esc(venue(m))}</span></button>`).join('') || '<p class="mu" style="padding:16px">この条件で得点・アシスト・MOMの試合はありません。</p>'}</section>`;
+  }
+  if (PT === 'stats') {
+    const bars = (gk ? ATTR_GK : ATTR).map((l, i) => `<div class="attrbar"><span>${l}</span><i><b style="width:${p.attrs[i] || 0}%"></b></i><span>${p.attrs[i] ?? '―'}</span></div>`).join('');
+    return `<div class="statcard"><h3>能力<small>OVR ${p.ovr ?? '―'}</small></h3>${p.attrs.some(x => x != null) ? radar(p) + bars : '<p class="mu">メニューの「編集」で能力6項目を入れると、ここに出ます。</p>'}</div>
+    <div class="statcard"><h3>市場価値の推移</h3>${valueChart(c, p)}</div>
+    <div class="statcard"><h3>今季の成績<small>${esc(seasonLabel(c.ver, n))}</small></h3><div class="stats ${gk ? 'five' : 'four'}">${[['試合', s.apps], ['ゴール', s.goals], ['アシスト', s.assists], ['評価', s.rating != null ? s.rating.toFixed(1) : '―'], ...(gk ? [['無失点', s.cs]] : [])].map(([l, v]) => `<div><div class="num">${v}</div><div class="mu">${l}</div></div>`).join('')}</div><button class="line gold" data-act="stats" style="width:100%;margin-top:12px">成績を入力する</button></div>`;
+  }
+  if (PT === 'career') {
+    const rows = seasonRows(c, p), pro = rows.filter(r => !r.youth), youth = rows.filter(r => r.youth);
+    const byClub = list => { const g = []; for (const r of list) { const last = g[g.length - 1]; if (last && last.club === r.club && !!last.loan === !!r.loan) { last.apps += r.apps; last.goals += r.goals; last.assists += r.assists; last.from2 = r.label; } else g.push({ ...r, from2: r.label }); } return g; };
+    const line = (r, lab) => `<div class="crow">${crest(c, r)}<span><b>${esc(r.club)}</b>${r.loan ? '<small>（レンタル移籍）</small>' : ''}<small>${esc(lab)}</small>${r.from ? `<small style="color:var(--gold)">所属元：${esc(r.from)}</small>` : ''}</span><span class="nn">${r.apps}</span><span class="nn">${r.goals}</span><span class="nn">${r.assists}</span></div>`;
+    const card = (t, list, club) => list.length ? `<div class="statcard" style="padding:0"><h3 style="padding:16px 16px 0">${t}</h3><div class="cth"><span></span><span>${club ? 'クラブ' : 'クラブ / シーズン'}</span><span>出場</span><span>G</span><span>A</span></div>${club ? byClub(list).map(r => line(r, r.from2 === r.label ? r.label : r.from2 + ' – ' + r.label)).join('') : list.map(r => line(r, r.label)).join('')}</div>` : '';
+    return `${seg('pcv', [['season', 'シーズン別'], ['club', 'クラブ別']], PCV)}${card('プロフェッショナルキャリア', pro, PCV === 'club')}${card('ユース・リザーブ', youth, PCV === 'club') || ''}${rows.length ? '' : '<div class="box"><p class="mu">「成績を入力する」で今季の成績を入れると、ここに並びます。</p></div>'}
+    ${c.transfers.some(t => t.pid === p.id) ? `${sec('移籍歴')}<div class="list">${c.transfers.filter(t => t.pid === p.id).map(t => `<div><span class="mu">${seasonLabel(c.ver, t.season)}</span><span>${t.kind === 'in' ? '加入' : '退団'}（${esc(t.type)}）${esc(t.club)}</span><b>${t.fee != null ? money(c, t.fee) : ''}</b></div>`).join('')}</div>` : ''}`;
+  }
+  const url = PHOTOS[phKey(c, p)], age = ageOf(c, p), di = divIndex(c, c.club);
+  const subs = p.subs.map(x => POSJA[x]).join('、');
+  const dots = [[p.pos, ''], ...p.subs.map(x => [x, 's'])].filter(([x]) => PMAP[x]).map(([x, k]) => `<i class="${k}" style="left:${PMAP[x][0]}%;top:${PMAP[x][1]}%">${x}</i>`).join('');
+  return `<div class="infocard">${[[p.height ?? '―', 'cm', '身長'], [age ?? '―', '歳', '年齢'], [null, '', '国籍'], [p.num ?? '―', '', '背番号'], [p.foot || '―', '', '利き足'], [p.weight ?? '―', 'kg', '体重']].map(([v, u, l], i) => i === 2 ? `<div><div style="font-size:16px;font-weight:700">${flag(p.nat)} ${esc(p.nat || '―')}</div><small>国籍</small></div>` : `<div><div class="num">${v}<span style="font-size:15px"> ${v === '―' ? '' : u}</span></div><small>${l}</small></div>`).join('')}</div>
+  <p class="mu">OVR：${p.ovr ?? '―'}　市場価値：${money(c, valueAt(p, n))}　移籍金：${money(c, p.fee)}${p.contract ? '　契約：' + p.contract + '年まで' : ''}</p>
+  <div class="statcard"><h3>${esc(divName(c, di) || 'リーグ')}<small>${esc(seasonLabel(c.ver, n))}</small></h3><div class="stats ${gk ? 'five' : 'four'}">${[['試合', s.apps], ['ゴール', s.goals], ['アシスト', s.assists], [gk ? '無失点' : '出場時間', gk ? s.cs : (s.mins != null ? s.mins + '<small>分</small>' : '―')]].map(([l, v]) => `<div><div class="num">${v}</div><div class="mu">${l}</div></div>`).join('')}</div></div>
+  <div class="statcard"><div class="row"><h3 style="margin:0">ポジション</h3><button class="line" data-act="pedit2">編集</button></div><div class="row" style="align-items:flex-start;margin-top:12px"><div style="flex:1"><p class="mu">● 主要ポジション</p><p><b>${POSJA[p.pos] || '―'}</b></p>${subs ? `<p class="mu" style="margin-top:10px">○ サブポジション</p><p><b>${esc(subs)}</b></p>` : ''}</div><div class="pmap" style="width:46%">${pitchSvg}${dots}</div></div></div>
+  <p class="blurb">${esc(blurb(c, p))}</p>
+  <button class="line gold" data-act="stats" style="width:100%">成績を入力する</button>
+  <div class="row two"><label class="line gold">${url ? '写真を変える' : '＋ この選手の写真'}<input type="file" accept="image/*" data-ch="pphoto" hidden></label>${url ? '<button class="line" data-act="pnophoto">写真を外す</button>' : ''}</div>
+  ${url ? `<label class="row"><span class="mu">写真の上下の位置</span><input type="range" min="0" max="100" value="${p.posY}" data-ch="posy" style="flex:1"></label>` : ''}`;
+}
 function vPlayer(c) {
   const p = player(c, PID); if (!p) return vPlayers(c);
-  const url = PHOTOS[phKey(c, p)], s = statOf(p, c.season), age = ageOf(c, p);
-  const seasons = Object.keys(p.stats).map(Number).sort((a, b) => b - a);
-  const sum = seasons.reduce((a, n) => { const t = p.stats[n]; a.apps += t.apps; a.goals += t.goals; a.assists += t.assists; if (t.rating != null && t.apps) { a.r += t.rating * t.apps; a.rn += t.apps; } return a; }, { apps: 0, goals: 0, assists: 0, r: 0, rn: 0 });
-  const tr = (l, t, r) => `<div><span>${l}</span><span>${t.apps}</span><span>${t.goals}</span><span>${t.assists}</span><span>${r}</span></div>`;
-  return `<main><header class="phead">${url ? `<img src="${esc(url)}" alt="${esc(p.name)}の写真" style="object-position:50% ${p.posY}%">` : `<span class="ph-none">${silhouette}</span>`}
-    <button class="back" data-act="go" data-v="players">‹ 選手一覧</button><button class="back edit" data-act="pedit2">編集</button>
-    <span class="num big">${p.num ?? ''}</span>
-    <div class="ptitle"><div><div class="eyebrow">${p.pos}${p.subs.length ? '　/　' + p.subs.join('・') : ''}</div><h1>${esc(p.name)}</h1><div class="mu">${marks(c, p).map(([i, t]) => i + ' ' + t).join('　')}</div></div><div class="ovr"><span class="num">${p.ovr ?? '―'}</span><small>OVR</small></div></div></header>
-  <div class="row two"><label class="line gold">${url ? '写真を変える' : '＋ この選手の写真'}<input type="file" accept="image/*" data-ch="pphoto" hidden></label>${url ? '<button class="line" data-act="pnophoto">写真を外す</button>' : ''}</div>
-  ${url ? `<label class="row"><span class="mu">写真の上下の位置</span><input type="range" min="0" max="100" value="${p.posY}" data-ch="posy" style="flex:1"></label>` : ''}
-  <div class="info">${[['年齢', age != null ? age + '歳' : '―'], ['国籍', p.nat || '―'], ['身長', p.height ? p.height + 'cm' : '―'], ['利き足', p.foot || '―'], ['市場価値', money(c, valueAt(p, c.season))], ['移籍金', money(c, p.fee)]].map(([l, v]) => `<div><small>${l}</small><b>${esc(v)}</b></div>`).join('')}</div>
-  ${sec('今季の成績', seasonLabel(c.ver, c.season))}
-  <div class="stats ${p.pos === 'GK' ? 'five' : 'four'}">${[['出場', s.apps], ['得点', s.goals], ['アシスト', s.assists], ['評価', s.rating != null ? s.rating.toFixed(1) : '―'], ...(p.pos === 'GK' ? [['無失点', s.cs]] : [])].map(([l, v]) => `<div><div class="num">${v}</div><div class="mu">${l}</div></div>`).join('')}</div>
-  <button class="line gold" data-act="stats">成績を入力する</button>
-  <div class="row two"><button class="line" data-act="pc_open" data-v="${esc(p.id)}">ほかの選手と比べる</button><button class="line" data-act="cd_open" data-v="player:${esc(p.id)}">画像にする</button></div>
-  ${sec('能力')}<div class="box">${p.attrs.some(x => x != null) ? radar(p) : '<p class="mu">「編集」で能力6項目を入れると、レーダーが出ます。</p>'}</div>
-  ${sec('市場価値の推移')}<div class="box">${valueChart(c, p)}</div>
-  ${seasons.length ? `${sec('シーズン別成績')}<div class="table"><div class="th"><span>シーズン</span><span>出場</span><span>得点</span><span>A</span><span>評価</span></div>${seasons.map(n => tr(seasonLabel(c.ver, n), p.stats[n], p.stats[n].rating != null ? p.stats[n].rating.toFixed(1) : '―')).join('')}${tr('通算', sum, sum.rn ? (sum.r / sum.rn).toFixed(1) : '―')}</div>` : ''}
-  ${c.transfers.some(t => t.pid === p.id) ? `${sec('移籍歴')}<div class="list">${c.transfers.filter(t => t.pid === p.id).map(t => `<div><span class="mu">${seasonLabel(c.ver, t.season)}</span><span>${t.kind === 'in' ? '加入' : '退団'}（${esc(t.type)}）${esc(t.club)}</span><b>${t.fee != null ? money(c, t.fee) : ''}</b></div>`).join('')}</div>` : ''}
-  <button class="line danger" data-act="pdelete">この選手を削除</button></main>`;
+  const url = PHOTOS[phKey(c, p)], ids = orderIds(c), at = ids.indexOf(p.id), prev = at > 0 ? player(c, ids[at - 1]) : null, next = at >= 0 && at < ids.length - 1 ? player(c, ids[at + 1]) : null;
+  return `<main><div class="pbar"><button data-act="go" data-v="players">← 一覧へ</button><button data-act="pmenu" aria-label="メニュー">⋮</button></div>
+  <div class="pid"><span class="bigface">${url ? `<img src="${esc(url)}" alt="${esc(p.name)}の写真" style="object-position:50% ${p.posY}%">` : silhouette}</span><div><h1>${esc(p.name)}</h1><span class="chip">${badge(c)}${esc(c.club)}</span><div class="mu">#${p.num ?? '―'}　${p.pos}${p.subs.length ? '　' + p.subs.join(' ') : ''}　<small>${markIcons(c, p)}</small></div></div></div>
+  ${prev || next ? `<div class="pn2">${prev ? `<button data-act="pnav" data-v="${esc(prev.id)}">‹ ${esc(prev.name)}</button>` : '<span></span>'}${next ? `<button data-act="pnav" data-v="${esc(next.id)}">${esc(next.name)} ›</button>` : '<span></span>'}</div>` : ''}
+  <div class="tabs">${[['profile', 'プロフィール'], ['matches', '試合'], ['stats', 'スタッツ'], ['career', '成績']].map(([v, l]) => `<button data-act="ptab" data-v="${v}" aria-pressed="${PT === v}">${l}</button>`).join('')}</div>
+  ${pTab(c, p)}</main>`;
 }
 
 /* ---------- 選手の追加・編集 ---------- */
-const newPlayer = () => ({ id: '', nick: '', name: '', pos: '', subs: [], num: null, age: null, nat: null, height: null, foot: '', ovr: null, value: null, fee: null, attrs: [null, null, null, null, null, null], captain: false, legend: false, loan: false, mode: 'main' });
+const newPlayer = () => ({ id: '', nick: '', name: '', pos: '', subs: [], num: null, age: null, nat: null, height: null, weight: null, foot: '', ovr: null, value: null, fee: null, attrs: [null, null, null, null, null, null], captain: false, legend: false, loan: false, mode: 'main' });
 function editForm(c, p) { return { ...newPlayer(), ...JSON.parse(JSON.stringify(p)), age: ageOf(c, p), value: valueAt(p, c.season), mode: 'main' }; }
 const pitch = (main, subs, act) => `<div class="pitch">${PITCH.map(r => r.map(x => x ? `<button type="button" data-act="${act}" data-v="${x}" class="${x === main ? 'main' : subs.includes(x) ? 'sub' : ''}" aria-pressed="${x === main || subs.includes(x)}">${x}<small>${x === main ? 'メイン' : subs.includes(x) ? 'サブ' : '　'}</small></button>` : '<span></span>').join('')).join('')}</div>`;
 function applyPos(o, mode, x) {
@@ -196,7 +244,7 @@ function vPlayerForm(c) {
   ${seg('pmode', [['main', 'メインを選ぶ'], ['sub', 'サブを選ぶ']], f.mode)}
   ${pitch(f.pos, f.subs, 'ppick')}
   ${sec('基本の情報', '入れなくてもOK')}
-  <div class="picks">${pick('num', '背番号', f.num ?? '―')}${pick('age', '年齢', f.age != null ? f.age + '歳' : '―')}${pick('ovr', 'OVR', f.ovr ?? '―')}${pick('nat', '国籍', f.nat || '―')}${pick('height', '身長', f.height ? f.height + 'cm' : '―')}${pick('value', '市場価値', money(c, f.value))}${pick('fee', '移籍金', money(c, f.fee))}</div>
+  <div class="picks">${pick('num', '背番号', f.num ?? '―')}${pick('age', '年齢', f.age != null ? f.age + '歳' : '―')}${pick('ovr', 'OVR', f.ovr ?? '―')}${pick('nat', '国籍', f.nat || '―')}${pick('height', '身長', f.height ? f.height + 'cm' : '―')}${pick('weight', '体重', f.weight ? f.weight + 'kg' : '―')}${pick('value', '市場価値', money(c, f.value))}${pick('fee', '移籍金', money(c, f.fee))}</div>
   ${seg('pfoot', [['', '利き足なし'], ['右', '右'], ['左', '左'], ['両', '両']], f.foot)}
   ${sec('能力6項目', '主力だけでもOK')}
   <div class="picks">${(f.pos === 'GK' ? ATTR_GK : ATTR).map((l, i) => pick('attr' + i, l, f.attrs[i] ?? '―')).join('')}</div>
@@ -209,7 +257,7 @@ function vPlayerForm(c) {
 function commitPlayer(c) {
   const f = PF, old = f.id ? player(c, f.id) : null;
   const p = old || { id: uid(), values: {}, stats: {}, posY: 25, left: null, away: false };
-  Object.assign(p, { nick: (f.nick || '').trim(), name: f.name.trim(), pos: f.pos, subs: f.subs, num: f.num, age: f.age, ageSeason: c.season, nat: f.nat, height: f.height, foot: f.foot, ovr: f.ovr, fee: f.fee, attrs: f.attrs, captain: f.captain, legend: f.legend, loan: f.loan });
+  Object.assign(p, { nick: (f.nick || '').trim(), name: f.name.trim(), pos: f.pos, subs: f.subs, num: f.num, age: f.age, ageSeason: c.season, nat: f.nat, height: f.height, weight: f.weight ?? null, foot: f.foot, ovr: f.ovr, fee: f.fee, attrs: f.attrs, captain: f.captain, legend: f.legend, loan: f.loan });
   if (f.value != null) p.values[c.season] = f.value;
   else if (valueAt(p, c.season) != null) delete p.values[c.season];
   if (p.captain) c.players.forEach(x => { if (x !== p) x.captain = false; });
@@ -325,7 +373,7 @@ function cleanPlayers(list) {
   const bySeason = (o, f) => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o)) if (int(+k, 1, 60)) { const v = f(o[k]); if (v != null) r[+k] = v; } return r; };
   return (Array.isArray(list) ? list : []).slice(0, 300).filter(p => p && str(p.name, 30) && POS.includes(p.pos)).map(p => ({
     id: /^[a-z0-9]{6,30}$/.test(p.id) ? p.id : uid(), name: str(p.name, 30), nick: str(p.nick, 15), pos: p.pos, subs: (Array.isArray(p.subs) ? p.subs : []).filter(x => POS.includes(x) && x !== p.pos),
-    num: int(p.num, 1, 99), age: int(p.age, 14, 60), ageSeason: int(p.ageSeason, 1, 60, 1), nat: str(p.nat, 20) || null, height: int(p.height, 140, 230), foot: ['右', '左', '両'].includes(p.foot) ? p.foot : '',
+    num: int(p.num, 1, 99), age: int(p.age, 14, 60), ageSeason: int(p.ageSeason, 1, 60, 1), nat: str(p.nat, 20) || null, height: int(p.height, 140, 230), weight: int(p.weight, 40, 150), contract: int(p.contract, 1, 70), blurb: str(p.blurb, 400), prior: (Array.isArray(p.prior) ? p.prior : []).slice(0, 30).filter(x => x && str(x.club, 40)).map(x => ({ club: str(x.club, 40), label: str(x.label, 30), apps: int(x.apps, 0, 999, 0), goals: int(x.goals, 0, 999, 0), assists: int(x.assists, 0, 999, 0), mins: int(x.mins, 0, 99999), from: str(x.from, 40), youth: !!x.youth })), foot: ['右', '左', '両'].includes(p.foot) ? p.foot : '',
     ovr: int(p.ovr, 1, 99), fee: real(p.fee, 0, 999), attrs: Array.from({ length: 6 }, (_, i) => int(p.attrs && p.attrs[i], 1, 99)),
     captain: !!p.captain, legend: !!p.legend, loan: !!p.loan, posY: int(p.posY, 0, 100, 25),
     values: bySeason(p.values, v => real(v, 0, 999)),
@@ -335,10 +383,23 @@ function cleanPlayers(list) {
 
 /* ---------- 操作。扱ったら true ---------- */
 async function playerAct(a, v, c) {
-  if (a === 'popen') { PID = v; go('player'); }
+  if (a === 'popen') { PID = v; PT = 'profile'; go('player'); }
   else if (a === 'pgroup') { PL.group = v; PL.pos = ''; render(true); }
   else if (a === 'ppos') { PL.pos = v; render(true); }
   else if (a === 'pview') { PL.view = v; render(true); }
+  else if (a === 'pcol') { const r = await wheel({ title: '右に出す数字', options: () => PCOLS, value: PL.col }); if (r) { PL.col = r; render(true); } }
+  else if (a === 'pnav') { PID = v; render(true); scrollTo(0, 0); }
+  else if (a === 'ptab') { PT = v; render(true); }
+  else if (a === 'pcv') { PCV = v; render(true); }
+  else if (a === 'pmenu') {
+    const app_cd = async c => { CD.back = 'player'; go('cards'); await buildCard(c); };
+    const r = await ask('選手メニュー', player(c, PID).name, [['edit', '編集する'], ['stats', '成績を入力する'], ['cmp', '選手を比べる'], ['img', '画像にする'], ['del', 'この選手を削除', 'line danger'], ['', '閉じる']]);
+    if (r === 'edit') { PF = editForm(c, player(c, PID)); go('pform'); }
+    else if (r === 'stats') { SF = statsForm(c, player(c, PID), c.season); go('pstats'); }
+    else if (r === 'cmp') { PC = { a: PID, b: null, scope: PC.scope }; go('compare'); }
+    else if (r === 'img') return app_cd(c);
+    else if (r === 'del') return playerAct('pdelete', null, c);
+  }
   else if (a === 'psort') { const r = await wheel({ title: '並べ替え', options: () => SORTS, value: PL.sort }); if (r) { PL.sort = r; render(true); } }
   else if (a === 'padd') { PF = S.drafts[c.id] ? { ...newPlayer(), ...S.drafts[c.id] } : newPlayer(); go('pform'); if (S.drafts[c.id]) toast('前回の入力の続きです'); }
   else if (a === 'pedit2') { PF = editForm(c, player(c, PID)); go('pform'); }

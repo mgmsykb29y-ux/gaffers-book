@@ -41,13 +41,13 @@ try:
     assert g.locator('text=ポジション未選択が1人').count()==1 and g.locator('.upd').count()==1
     g.locator('[data-act=bedit]',has_text='名無し').click(); g.locator('.pitch [data-v=LB]').click(); tap('完了'); tap('更新する'); g.wait_for_timeout(200)
     assert len(st()['careers'][0]['players'])==6 and st()['careers'][0]['players'][0]['subs']==['LW'] and st()['careers'][0]['players'][0]['ovr']==84
-    S('p06_list',True); tap('能力'); S('p07_attr'); tap('情報'); g.locator('[data-act=pgroup][data-v=DF]').click(); g.locator('[data-act=ppos][data-v=RB]').click(); assert g.locator('.pcard').count()==1
-    g.locator('[data-act=pgroup][data-v=""]').click(); tap('今季の成績'); tap('並べ替え'); wheel(1); S('p08_sorted')
-    g.locator('.pcard',has_text='佐藤').click(); tap('成績を入力'); assert g.locator('[data-v=cs]').count()>0; tap('戻る')
+    S('p06_list',True); g.locator('[data-act=pgroup][data-v=DF]').click(); g.locator('[data-act=ppos][data-v=RB]').click(); assert g.locator('.prow').count()==1
+    g.locator('[data-act=pgroup][data-v=""]').click(); tap('並べ替え'); wheel(1); S('p08_sorted')
+    g.locator('.prow',has_text='佐藤').click(); tap('成績を入力'); assert g.locator('[data-v=cs]').count()>0; tap('戻る')
     # reload keeps photo
     g.reload(); g.wait_for_timeout(700); tap('選手'); assert g.locator('.face img').count()==1; print('photo persist ok')
     # backup and restore on fresh device
-    tap('ホーム'); tap('設定')
+    tap('ホーム'); g.evaluate("go('settings')")
     with g.expect_download() as dl: tap('ファイルに書き出す')
     dl.value.save_as('shots/bk2.json'); d=json.load(open('shots/bk2.json')); assert len(d['photos'])==1
     cx2=b.new_context(viewport={'width':390,'height':844},service_workers='block'); h=cx2.new_page(); h.route('**/fonts.*',lambda r:r.abort()); h.goto('http://localhost:8766/'); h.wait_for_timeout(500); h.set_input_files('[data-ch=import]','shots/bk2.json'); h.wait_for_timeout(800)
@@ -60,9 +60,9 @@ try:
     h.evaluate("(async()=>{const o=JSON.parse(JSON.stringify(S));delete o.drafts;delete o.nations;o.schema=1;o.careers.forEach(c=>delete c.players);await dbSet('state',o)})()"); h.wait_for_timeout(300); h.reload(); h.wait_for_timeout(600)
     h.locator('nav button',has_text='選手').click(); assert h.locator('text=まだ選手がいません').count()==1; print('old data ok')
     # delete player, light theme
-    g.locator('nav button',has_text='選手').click(); g.locator('.pcard',has_text='林').click(); tap('この選手を削除'); g.locator('dialog button',has_text='削除する').click(); g.wait_for_timeout(300); assert len(st()['careers'][0]['players'])==5 and g.evaluate("Object.keys(PHOTOS).length")==0
-    tap('ホーム'); tap('設定'); tap('明るめ'); tap('選手'); S('p09_light')
-    g.locator('.pcard').first.click(); S('p10_light_player',True)
+    g.locator('nav button',has_text='選手').click(); g.locator('.prow',has_text='林').click(); g.locator('[data-act=pmenu]').click(); tap('この選手を削除'); g.locator('dialog button',has_text='削除する').click(); g.wait_for_timeout(300); assert len(st()['careers'][0]['players'])==5 and g.evaluate("Object.keys(PHOTOS).length")==0
+    tap('ホーム'); g.evaluate("go('settings')"); tap('ライト'); tap('選手'); S('p09_light')
+    g.locator('.prow').first.click(); S('p10_light_player',True)
     assert g.evaluate("document.documentElement.scrollWidth")<=390
     print('errors',errs[:6]); b.close()
 finally: srv.terminate()

@@ -15,7 +15,7 @@ try:
     st=lambda:g.evaluate("JSON.parse(JSON.stringify(S.careers[0]))")
     g.goto('http://localhost:8770/'); g.wait_for_timeout(500)
     tap('新しいキャリア'); tap('Championship'); tap('Wrexham'); tap('このクラブで始める')
-    S('h00_empty_home'); nav('クラブ史'); S('h00_empty_hist'); act('hs_tab','trophy'); act('hs_tab','data'); act('hs_tab','story'); print('empty ok')
+    S('h00_empty_home'); nav('成績'); S('h00_empty_hist'); act('hs_tab','trophy'); act('hs_tab','data'); act('hs_tab','story'); print('empty ok')
     # two past seasons and a current one with data
     g.evaluate("""()=>{const c=S.careers[0];c.manager='山田';
       c.players=[{id:'aaaaaaaa1',nick:'',name:'P. Mullin',pos:'ST',subs:[],num:10,age:30,ageSeason:1,nat:'',height:null,foot:'',ovr:75,fee:null,attrs:[null,null,null,null,null,null],captain:true,legend:true,loan:false,posY:25,values:{},stats:{1:{apps:46,goals:28,assists:7,cs:0,rating:7.8},2:{apps:40,goals:19,assists:4,cs:0,rating:7.2}},left:null,away:false},
@@ -34,7 +34,7 @@ try:
     act('nw_edit'); g.fill('[data-in=title]','<b>忘れられない夜</b>'); tap('保存する'); assert '<b>忘れられない夜</b>' in g.locator('article h1').inner_text(); act('nw_reset'); assert '忘れ' not in g.locator('article h1').inner_text()
     act('nw_hide'); assert g.locator('[data-act=nw_open][data-v="m:mmmmmmm2002"]').count()==0; act('nw_restore'); assert g.locator('[data-act=nw_open][data-v="m:mmmmmmm2002"]').count()==1; print('news ok')
     act('nw_diary'); act('nw_phrase','0'); g.fill('[data-in=title]','初勝利の夜'); g.set_input_files('[data-ch=dphoto]','src/icon-192.png'); g.wait_for_timeout(400); tap('保存する'); g.wait_for_timeout(500); c=st(); d=c['diary'][0]; assert d['photo'] and '手応え' in d['text']; S('h04_diary')
-    nav('クラブ史'); S('h05_story'); assert g.locator('.chapter').count()==3; act('hs_tab','trophy'); S('h06_trophy'); assert g.locator('.cabinet figure').count()==9 and g.locator('.hall button').count()==1; act('hs_tab','data'); S('h07_data'); assert '46' and g.locator('.table.seasons>div').count()==4
+    nav('成績'); S('h05_story'); assert g.locator('.chapter').count()==3; act('hs_tab','trophy'); S('h06_trophy'); assert g.locator('.cabinet figure').count()==9 and g.locator('.hall button').count()==1; act('hs_tab','data'); S('h07_data'); assert '46' and g.locator('.table.seasons>div').count()==4
     # past season editing from the story tab
     act('hs_tab','story'); act('pedit','2'); tap('保存する'); assert [x for x in st()['past'] if x['n']==2][0]['w']==15; print('history ok')
     # manual totals
@@ -49,7 +49,7 @@ try:
       g.evaluate("navigator.canShare=undefined"); nav('ホーム'); act('go','settings'); act('export')
     path=dl.value.path(); data=json.load(open(path)); assert any(k.endswith(':d'+d['id']) for k in data['photos'])
     r=g.evaluate("t=>{const x=clean(JSON.parse(t).careers[0]);return [x.diary.length,x.mgrAdj.w,x.matches[0].created,x.diary[0].photo]}",open(path).read()); assert r[0]==1 and r[1]==54 and r[2]==2000 and r[3],r; print('backup ok')
-    g.evaluate("S.theme='light';render()"); nav('クラブ史'); act('hs_tab','data'); S('h08_light')
+    g.evaluate("S.theme='light';render()"); nav('成績'); act('hs_tab','data'); S('h08_light')
     assert g.evaluate("document.documentElement.scrollWidth")<=390
     print('errors',errs[:5],'missing',miss[:5]); b.close()
 finally: srv.terminate()

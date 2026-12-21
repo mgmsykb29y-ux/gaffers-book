@@ -107,6 +107,7 @@ function vTransfers(c) {
   const list = c.transfers.filter(t => t.season === c.season), older = [...new Set(c.transfers.map(t => t.season))].filter(n => n !== c.season).sort((a, b) => b - a);
   const sum = k => Math.round(list.filter(t => t.kind === k).reduce((a, t) => a + (t.fee || 0), 0) * 100) / 100, b = balance(c, list);
   return `<main>${hero('head-new', 'TRANSFERS', '移籍')}
+  ${seg('go', [['players', '名鑑'], ['transfers', '移籍']], 'transfers')}
   <div class="stats"><div><div class="num">${money(c, sum('in'))}</div><div class="mu">今季の支出</div></div><div><div class="num">${money(c, sum('out'))}</div><div class="mu">今季の収入</div></div><div><div class="num">${b > 0 ? '+' : b < 0 ? '−' : ''}${money(c, Math.abs(b))}</div><div class="mu">収支</div></div></div>
   <div class="row two"><button class="primary" data-act="tr_new" data-v="in">＋ 加入</button><button class="line gold" data-act="tr_new" data-v="out">＋ 退団</button></div>
   <button class="line" data-act="im_open" data-v="transfers">まとめて入力（写真・メモ）</button>

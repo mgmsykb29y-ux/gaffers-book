@@ -39,7 +39,7 @@ try:
     # game style line P W D L GF GA GD PTS
     assert g.evaluate("parseTable(active(), '3 Wrexham 46 30 10 6 80 40 +40 100')")=={'Wrexham':[30,10,6,80,40]}; print('table ok')
     # transfers
-    g.locator('nav button',has_text='移籍').click(); tap('＋ 加入'); g.fill('[data-in=name]','新加入'); act('tr_f','pos'); choose('LW'); act('tr_f','fee'); g.locator('dialog [data-w=manual]').click(); g.fill('dialog [data-w=num]','20'); g.locator('dialog [data-w=ok]').click(); tap('保存する')
+    g.evaluate("go('transfers')"); tap('＋ 加入'); g.fill('[data-in=name]','新加入'); act('tr_f','pos'); choose('LW'); act('tr_f','fee'); g.locator('dialog [data-w=manual]').click(); g.fill('dialog [data-w=num]','20'); g.locator('dialog [data-w=ok]').click(); tap('保存する')
     tap('＋ 退団'); act('tr_f','pid'); choose('D'); act('tr_f','fee'); g.locator('dialog [data-w=manual]').click(); g.fill('dialog [data-w=num]','35'); g.locator('dialog [data-w=ok]').click(); tap('保存する')
     tap('＋ 退団'); tap('レンタル'); act('tr_f','pid'); choose('A'); tap('保存する')
     c=st(); P={x['name']:x for x in c['players']}; assert P['D']['left']['type']=='完全' and P['A']['away'] and P['新加入']['fee']==20; S('s04_transfers'); assert g.locator('text=+€15M').count()==1
@@ -64,9 +64,9 @@ try:
     n=st(); assert n['season']==2 and 'Wrexham' in n['divisions'][0] and [len(x) for x in n['divisions']]==[20,24,24,24] and len(set(sum(n['divisions'],[])))==92
     e=n['past'][0]; assert e['position']==1 and e['division']==1 and 'Championship 優勝' in e['trophies'] and 'FAカップ' in e['trophies'] and e['awards']['mvp']=='B' and len(e['table'])==24
     P={x['name']:x for x in n['players']}; assert P['C']['left']['type']=='レンタル満了' and not P['A']['away'] and n['table'] is None
-    assert g.evaluate("ageOf(active(), active().players.find(p=>p.name==='B'))")==25; S('s10_home2'); g.locator('nav button',has_text='クラブ史').click(); S('s11_hist'); print('season end ok')
+    assert g.evaluate("ageOf(active(), active().players.find(p=>p.name==='B'))")==25; S('s10_home2'); g.locator('nav button',has_text='成績').click(); S('s11_hist'); print('season end ok')
     # backup round trip on fresh device
-    g.locator('nav button',has_text='ホーム').click(); tap('設定')
+    g.locator('nav button',has_text='ホーム').click(); g.evaluate("go('settings')")
     with g.expect_download() as dl: tap('ファイルに書き出す')
     dl.value.save_as('shots/bk3.json')
     cx2=b.new_context(viewport={'width':390,'height':844},service_workers='block'); h=cx2.new_page(); h.route('**/fonts.*',lambda r:r.abort()); h.goto('http://localhost:8767/'); h.wait_for_timeout(500); h.set_input_files('[data-ch=import]','shots/bk3.json'); h.wait_for_timeout(800)

@@ -1,6 +1,6 @@
 'use strict';
 /* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js、記録は season.js） */
-const VERSION = '1.6.0';
+const VERSION = '2.0.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };
@@ -49,7 +49,7 @@ async function dbDel(k) {
     await new Promise((ok, ng) => { const t = d.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = ok; t.onerror = t.onabort = () => ng(t.error); });
   } catch (e) { try { localStorage.removeItem('gb-' + k); } catch (_) { } }
 }
-const blank = () => ({ app: 'gaffers-book', schema: 3, undo: {}, drafts: {}, nations: [...NATIONS], careers: [], activeId: null, theme: 'dark', lastBackup: 0, changedAt: 0 });
+const blank = () => ({ app: 'gaffers-book', schema: 3, undo: {}, drafts: {}, nations: [...NATIONS], careers: [], activeId: null, theme: 'auto', lastBackup: 0, changedAt: 0 });
 let S = blank();
 let writing = Promise.resolve();
 function save(changed = true) {
@@ -85,7 +85,7 @@ function ask(title, body, choices) {
 }
 const seg = (act, list, cur) => `<div class="seg">${list.map(([v, l]) => `<button type="button" data-act="${act}" data-v="${esc(v)}" aria-pressed="${String(v) === String(cur)}">${esc(l)}</button>`).join('')}</div>`;
 const sec = (t, r = '') => `<div class="sec"><h2>${esc(t)}</h2><span class="mu">${esc(r)}</span></div>`;
-const hero = (img, en, ja, back) => `<header class="hero" style="background-image:url(${(window.IMG || {})[img] || img + '.jpg'})">${back ? `<button class="back" data-act="go" data-v="${back}">‹ 戻る</button>` : ''}<div><div class="eyebrow">${en}</div><h1>${esc(ja)}</h1></div></header>`;
+const hero = (img, en, ja, back) => `<header class="pagehead">${back ? `<button class="back" data-act="go" data-v="${back}">‹ 戻る</button>` : ''}<div><div class="eyebrow">${en}</div><h1>${esc(ja)}</h1></div></header>`;
 function shrink(file, size) {
   return new Promise((ok, ng) => {
     const url = URL.createObjectURL(file), im = new Image();
@@ -189,7 +189,7 @@ function vSettings(c) {
   <button class="primary" data-act="export">ファイルに書き出す</button>
   <label class="line">ファイルから読み込む<input type="file" accept=".json,application/json" data-ch="import" hidden></label>`}
   ${ghSection()}
-  ${sec('見た目')}${seg('theme', [['dark', '暗め'], ['light', '明るめ']], S.theme)}
+  ${sec('見た目')}${seg('theme', [['auto', '端末に合わせる'], ['dark', 'ダーク'], ['light', 'ライト']], S.theme)}
   ${c ? `${sec('このキャリア', c.club)}
     <input class="field" data-cin="manager" maxlength="30" value="${esc(c.manager)}" placeholder="監督名" aria-label="監督名">
     <div class="sw">${COLORS.map(([n, v]) => `<button data-act="ccolor" data-v="${v}" style="--c:${v}" aria-label="${n}" aria-pressed="${c.color === v}"></button>`).join('')}</div>
@@ -201,24 +201,40 @@ function vSettings(c) {
   <p class="mu">Gaffer's Book ${VERSION}${memOnly ? '　この環境では保存できません' : ''}</p></main>`;
 }
 
-const TABS = [['home', 'ホーム'], ['players', '選手'], ['matches', '試合'], ['transfers', '移籍'], ['history', 'クラブ史']];
+const SV = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  home: SV('<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'),
+  cal: SV('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  ppl: SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c3 0 4.5 2 5 5"/>'),
+  cup: SV('<path d="M8 4h8v6a4 4 0 01-8 0z"/><path d="M8 6H4v2a4 4 0 004 4M16 6h4v2a4 4 0 01-4 4M12 14v4M8 20h8"/>'),
+  news: SV('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>'),
+  chat: SV('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>'),
+  gear: SV('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>')
+};
+const TABS = [['home', 'ホーム', 'home'], ['matches', '試合', 'cal'], ['players', '選手', 'ppl'], ['history', '成績', 'cup'], ['news', 'ニュース', 'news'], ['social', 'SNS', 'chat']];
+const lum = h => { const n = parseInt(h.slice(1), 16), f = v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255); };
 function render(keep) {
-  const c = active(), y = window.scrollY;
-  document.documentElement.dataset.theme = S.theme;
-  document.documentElement.style.setProperty('--club', c ? c.color : '#c8202f');
+  const c = active(), y = window.scrollY, root = document.documentElement;
+  root.dataset.theme = S.theme === 'auto' ? (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : S.theme;
+  const col = c && /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#7a1a33', dark = lum(col) < .45;
+  root.style.setProperty('--club', col);
+  root.style.setProperty('--onclub', dark ? '#fff' : '#161616');
+  root.style.setProperty('--btnink', dark ? '#fff' : '#161616');
   if (!c && !['list', 'new', 'settings'].includes(V)) V = 'list';
   const html = V === 'new' ? vNew() : V === 'home' ? vHome(c) : V === 'members' ? vMembers(c) : V === 'history' ? vHistory(c)
     : V === 'settings' ? vSettings(c) : V === 'players' ? vPlayers(c) : VIEWS[V] ? VIEWS[V](c)
     : V === 'matches' ? vMatches(c) : V === 'transfers' ? vTransfers(c) : vList();
-  const nav = c && !['list', 'new'].includes(V) ? `<nav>${TABS.map(([v, l]) => `<button data-act="go" data-v="${v}" ${V === v || TAB_OF[V] === v ? 'aria-current="page"' : ''}>${l}</button>`).join('')}</nav>` : '';
-  $('#app').innerHTML = html + nav;
+  const on = c && !['list', 'new'].includes(V);
+  const top = on ? `<header class="top"><div><button class="brand" data-act="go" data-v="home">${badge(c)}<span>${esc(c.club)}</span></button><button class="gear" data-act="go" data-v="settings" aria-label="設定">${ICON.gear}</button></div></header>` : '';
+  const nav = on ? `<nav>${TABS.map(([v, l, ic]) => `<button data-act="go" data-v="${v}" ${V === v || TAB_OF[V] === v ? 'aria-current="page"' : ''}>${ICON[ic]}<span>${l}</span></button>`).join('')}</nav>` : '';
+  $('#app').innerHTML = top + html + nav;
   window.scrollTo(0, keep ? y : 0);
 }
 function go(v) {
   if (V === 'send' && v !== 'send' && SE && SE.step === 2 && active()) { applyStats(active()); save(); } // 途中の選手の成績も残す
   V = v; if (v !== 'history') { P = null; HC = null; } if (v !== 'table') { TE = null; TP = null; } render(); }
-const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk, mform: vMatchForm, tform: vTransferForm, table: vTable, send: vSeasonEnd, import: vImport, quick: vQuick, news: vNews, article: vArticle, diary: vDiary, cards: vCards, best: vBest, compare: vCompare, national: vNational, nform: vNationalForm };
-const TAB_OF = { player: 'players', pform: 'players', pstats: 'players', bulk: 'players', mform: 'matches', table: 'matches', tform: 'transfers', send: 'home', import: 'home', quick: 'matches', news: 'home', article: 'home', diary: 'home', cards: 'history', best: 'history', compare: 'history', national: 'history', nform: 'history' };
+const VIEWS = { player: vPlayer, pform: vPlayerForm, pstats: vStats, bulk: vBulk, mform: vMatchForm, tform: vTransferForm, table: vTable, send: vSeasonEnd, import: vImport, quick: vQuick, news: vNews, article: vArticle, diary: vDiary, cards: vCards, best: vBest, compare: vCompare, national: vNational, nform: vNationalForm, social: vSocial };
+const TAB_OF = { player: 'players', pform: 'players', pstats: 'players', bulk: 'players', transfers: 'players', tform: 'players', mform: 'matches', quick: 'matches', table: 'history', send: 'home', import: 'home', members: 'home', article: 'news', diary: 'news', cards: 'history', best: 'history', compare: 'history', national: 'history', nform: 'history', settings: 'home' };
 
 /* ---------- career ---------- */
 function createCareer() {
@@ -412,6 +428,8 @@ document.addEventListener('change', async e => {
   const t = e.target, k = t.dataset.ch; if (!k) return;
   const c = active();
   if (k === 'season') { F.season = +t.value; return render(true); }
+  if (k === 'fs_season') { SEL.season = +t.value; SEL.comp = 'all'; return render(true); }
+  if (k === 'fs_comp') { SEL.comp = t.value; return render(true); }
   if (k === 'pos') { P.position = +t.value; return; }
   if (k === 'sseason') { SF = statsForm(c, player(c, PID), +t.value); return render(true); }
   if (k === 'posy') { player(c, PID).posY = +t.value; save(); return render(true); }

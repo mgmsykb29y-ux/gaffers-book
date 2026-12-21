@@ -26,16 +26,16 @@ try:
     d=st()['careers'][0]['divisions']; assert 'Coventry City' in d[0] and 'Wolverhampton Wanderers' not in d[0] and [len(x) for x in d]==[20,24,24,24] and len(set(sum(d,[])))==92
     tap('この内容でよい'); S('05_home')
     # past seasons
-    tap('クラブ史'); g.locator('[data-act=pedit][data-v="1"]').click(); g.select_option('[data-ch=pos]','2'); tap('Championship 優勝'); tap('FAカップ'); g.fill('[data-in=note]','<img src=x onerror=alert(1)>最高の1年'); S('06_past'); tap('保存する'); S('07_history')
+    tap('成績'); g.locator('[data-act=pedit][data-v="1"]').click(); g.select_option('[data-ch=pos]','2'); tap('Championship 優勝'); tap('FAカップ'); g.fill('[data-in=note]','<img src=x onerror=alert(1)>最高の1年'); S('06_past'); tap('保存する'); S('07_history')
     g.reload(); g.wait_for_timeout(700); c=st()['careers'][0]; assert c['season']==3 and c['past'][0]['position']==2 and c['manager']=='テスト監督'; print('persist ok')
     # fictional from League Two
-    tap('‹ 戻る'); tap('新しいキャリア'); tap('架空のクラブ'); tap('League Two'); tap('Walsall'); g.fill('[data-in=name]','Arsenal'); assert g.locator('#create').is_disabled(); g.fill('[data-in=name]','Minato FC'); tap('青'.strip()) if False else g.locator('[data-act=color][data-v="#1f5fbf"]').click(); S('08_own'); tap('このクラブで始める')
+    g.evaluate("go('list')"); tap('新しいキャリア'); tap('架空のクラブ'); tap('League Two'); tap('Walsall'); g.fill('[data-in=name]','Arsenal'); assert g.locator('#create').is_disabled(); g.fill('[data-in=name]','Minato FC'); tap('青'.strip()) if False else g.locator('[data-act=color][data-v="#1f5fbf"]').click(); S('08_own'); tap('このクラブで始める')
     c=st()['careers'][1]; assert 'Minato FC' in c['divisions'][3] and 'Walsall' not in sum(c['divisions'],[]) and c['season']==1; S('09_home_own'); print('fictional ok')
     # backup
-    tap('設定'); 
+    g.evaluate("go('settings')"); 
     with g.expect_download() as dl: tap('ファイルに書き出す')
     path='shots/backup.json'; dl.value.save_as(path); data=json.load(open(path)); assert len(data['careers'])==2
-    tap('明るめ'); S('10_settings_light'); tap('ホーム'); S('11_home_light'); tap('設定'); tap('暗め')
+    tap('ライト'); S('10_settings_light'); tap('ホーム'); S('11_home_light'); g.evaluate("go('settings')"); tap('ダーク')
     # delete and restore
     tap('このキャリアを削除'); g.locator('dialog button',has_text='削除する').click(); g.wait_for_timeout(300); assert len(st()['careers'])==1
     tap('バックアップと設定'); g.set_input_files('[data-ch=import]',path); g.locator('dialog button',has_text='上書き').click(); g.wait_for_timeout(300); assert len(st()['careers'])==2; S('12_restored'); print('backup ok')
@@ -44,7 +44,7 @@ try:
     # fresh device restore
     cx2=b.new_context(viewport={'width':390,'height':844}); h=cx2.new_page(); h.goto(U); h.wait_for_timeout(500); h.set_input_files('[data-ch=import]',path); h.wait_for_timeout(500); assert h.locator('.career').count()==2; print('fresh restore ok')
     # offline
-    g.wait_for_function('navigator.serviceWorker.controller!==null',timeout=15000); cx.set_offline(True); g.reload(); g.wait_for_timeout(800); assert g.locator('.career').count()+g.locator('.hero').count()>0; print('offline ok')
+    g.wait_for_function('navigator.serviceWorker.controller!==null',timeout=15000); cx.set_offline(True); g.reload(); g.wait_for_timeout(800); assert g.locator('.career').count()+g.locator('header.top').count()>0; print('offline ok')
     # trial build
     t=cx2.new_page(); t.goto('file:///home/claude/gaffers-book/dev/trial.html'); t.wait_for_timeout(500); t.screenshot(path='shots/13_trial.png'); print('trial', t.locator('.hero').count())
     print('errors',errs[:6]); b.close()

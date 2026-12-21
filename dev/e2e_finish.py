@@ -40,8 +40,8 @@ try:
       if i is not None: g.evaluate(f"document.querySelector('dialog.sheet .wheel').scrollTop={i}*44"); g.wait_for_timeout(150)
       g.locator('dialog [data-w=ok]').click(); g.wait_for_timeout(150)
     tap('新しいキャリア'); tap('Crystal Palace'); tap('このクラブで始める')
-    nav('クラブ史'); act('cd_open'); g.wait_for_timeout(1500); act('cd_type','match'); g.wait_for_timeout(300); assert 'まだ作れる' in g.inner_text('main'); print('empty card ok')
-    nav('クラブ史'); act('bx_open'); S('f00_emptybest'); act('go','history'); act('pc_open'); act('go','history')
+    nav('成績'); act('cd_open'); g.wait_for_timeout(1500); act('cd_type','match'); g.wait_for_timeout(300); assert 'まだ作れる' in g.inner_text('main'); print('empty card ok')
+    nav('成績'); act('bx_open'); S('f00_emptybest'); act('go','history'); act('pc_open'); act('go','history')
     g.evaluate("""()=>{const c=S.careers[0];c.manager='山田';
       const names=[['D. Henderson','GK',1],['D. Muñoz','RB',2],['J. Canvot','CB',5],['M. Lacroix','CB',4],['B. Sosa','LB',24],['C. Richards','CB',26],['A. Wharton','CM',20],['H. Larsson','CM',13],['L. Goretzka','CM',7],['Y. Pino','LW',10],['J. Mateta','ST',14],['I. Sarr','RW',23],['B. Johnson','LM',11]];
       c.players=names.map(([name,pos,num],i)=>({id:'pppppppp'+i,nick:'',name,pos,subs:[],num,age:25,ageSeason:1,nat:'フランス',height:180,foot:'右',ovr:75+i%9,fee:null,attrs:[80,70,60+i,75,50,65],captain:false,legend:false,loan:false,posY:25,values:{1:20+i},stats:{1:{apps:30+i,goals:i,assists:13-i,cs:0,rating:7+i/20}},left:null,away:false}));
@@ -52,7 +52,7 @@ try:
     PNG=base64.b64encode(open('src/icon-512.png','rb').read()).decode()
     g.evaluate("async u=>{const k=S.careers[0].id+':pppppppp10';PHOTOS[k]=u;await dbSet('photo:'+k,u)}", 'data:image/png;base64,'+PNG)
     # cards
-    nav('クラブ史'); S('f01_hist',False); act('cd_open'); 
+    nav('成績'); S('f01_hist',False); act('cd_open'); 
     def card(name):
       g.locator('img.preview').wait_for(); g.wait_for_timeout(200)
       data=g.evaluate("async()=>{const b=CD.blob;return await new Promise(o=>{const r=new FileReader();r.onload=()=>o(r.result);r.readAsDataURL(b)})}")
@@ -68,14 +68,14 @@ try:
     with g.expect_download() as dl: act('cd_save')
     assert dl.value.suggested_filename.endswith('.jpg'); print('cards ok')
     # best xi
-    nav('クラブ史'); act('bx_open'); g.evaluate("BX=1;render()"); S('f03_best')
+    nav('成績'); act('bx_open'); g.evaluate("BX=1;render()"); S('f03_best')
     ids=g.evaluate("bestOf(S.careers[0],1).ids"); assert len(set(ids))==11 and ids[0]=='pppppppp0',ids
     act('bx_form','4-4-2'); act('bx_slot','10'); wheel(0); assert st()['best']['1']['ids'][10] is None; act('bx_auto'); act('bx_mvp'); wheel(1); assert st()['best']['1']['mvp']; print('best ok')
-    nav('クラブ史'); act('pc_open'); act('pc_pick','a'); wheel(10); act('pc_pick','b'); wheel(11); act('pc_scope','all'); S('f04_compare'); assert g.locator('.vs>div').count()>10; print('compare ok')
+    nav('成績'); act('pc_open'); act('pc_pick','a'); wheel(10); act('pc_pick','b'); wheel(11); act('pc_scope','all'); S('f04_compare'); assert g.locator('.vs>div').count()>10; print('compare ok')
     # national
-    nav('クラブ史'); act('go','national'); act('nt_new'); act('nt_nation');  wheel(4);  act('nt_result'); wheel(10); act('nt_n','w:1'); act('nt_n','w:1'); g.fill('[data-in=squad]','K. Mbappé\nW. Saliba'); tap('保存する'); c=st(); n=c['national'][0]; assert n['result']=='優勝' and n['w']==2 and n['nation'],n; S('f05_national')
-    nav('クラブ史'); act('hs_tab','trophy'); assert '世界大会' in g.locator('.cabinet').first.inner_text(); nav('ホーム'); act('nw_all'); assert '代表' in g.inner_text('main'); S('f06_news'); print('national ok')
-    nav('クラブ史'); act('cd_open'); act('cd_type','trophy'); g.wait_for_timeout(800); card('card_nat')
+    nav('成績'); act('go','national'); act('nt_new'); act('nt_nation');  wheel(4);  act('nt_result'); wheel(10); act('nt_n','w:1'); act('nt_n','w:1'); g.fill('[data-in=squad]','K. Mbappé\nW. Saliba'); tap('保存する'); c=st(); n=c['national'][0]; assert n['result']=='優勝' and n['w']==2 and n['nation'],n; S('f05_national')
+    nav('成績'); act('hs_tab','trophy'); assert '世界大会' in g.locator('.cabinet').first.inner_text(); nav('ホーム'); act('nw_all'); assert '代表' in g.inner_text('main'); S('f06_news'); print('national ok')
+    nav('成績'); act('cd_open'); act('cd_type','trophy'); g.wait_for_timeout(800); card('card_nat')
     # github
     nav('ホーム'); act('go','settings')
     g.fill('#ghrepo','me/data'); g.fill('#ghtoken','TESTTOKEN'); PRIVATE[0]=False; act('gh_connect'); g.wait_for_timeout(600); assert g.evaluate('GH')is None and not REPO; print('public refused ok')

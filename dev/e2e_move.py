@@ -26,13 +26,13 @@ try:
     # move to Spain at the start of season 2
     tap('監督の移籍'); assert '別のクラブへ移る' in g.inner_text('main'); tap('スペイン'); S('m00_form'); tap('Valencia'); tap('このクラブへ移る'); g.wait_for_timeout(200)
     c=st(); assert c['club']=='Valencia' and c['country']=='esp' and c['season']==2 and c['since']==2 and not c['players'] and len(c['former'])==1 and c['former'][0]['season']==1 and c['former'][0]['club']=='Wrexham' and c['manager']=='山田',c; print('move ok')
-    nav('ホーム'); txt=g.inner_text('main'); assert 'Valencia' in txt and '監督に就任' in txt or '新指揮官' in txt; assert g.locator('.stats').first.inner_text().count('1')>=1; S('m01_home')
+    nav('ホーム'); txt=g.inner_text('main'); assert 'Valencia' in txt and '監督に就任' in txt or '新指揮官' in txt; assert g.locator('.sumcard').count()==1; S('m01_home')
     act('nw_all'); t=g.inner_text('main'); assert '旅立ち前の日記' in t and 'EFLカップ' in t; S('m02_news')
     g.locator('[data-act=nw_open]',has_text='旅立ち前の日記').first.click(); assert g.locator('[data-act=nw_dedit]').count()==0; act('nw_hide'); assert '旅立ち前の日記' not in g.inner_text('main'); act('nw_restore')
     g.locator('[data-act=nw_open]',has_text='昇格').first.click(); assert g.locator('[data-act=cd_open]').count()==0; print('old news ok')
-    nav('クラブ史'); assert g.locator('.chapter').count()==1; act('hs_tab','data'); t=g.inner_text('main'); assert '監督の経歴' in t and 'Wrexham' in t and '28-9-9' in t; assert g.locator('.stats.four .num').nth(1).inner_text()=='28'; S('m03_data')
+    nav('成績'); assert g.locator('.chapter').count()==1; act('hs_tab','data'); t=g.inner_text('main'); assert '監督の経歴' in t and 'Wrexham' in t and '28-9-9' in t; assert g.locator('.stats.four .num').nth(1).inner_text()=='28'; S('m03_data')
     act('hs_club'); wheel(1); act('hs_tab','story'); assert g.locator('.chapter').count()==1 and 'EFLカップ' in g.inner_text('.chapter') and not g.locator('.more').count(); assert not g.locator('.chapter .row.two').first.is_visible(); S('m04_old')
-    act('hs_tab','trophy'); assert g.locator('.hall button').count()==1; g.locator('.hall button').click(force=True); assert g.evaluate('V')=='history'; act('hs_tab','data'); assert 'このクラブでの通算' in g.inner_text('main'); nav('ホーム'); nav('クラブ史'); assert g.evaluate('HC') is None; print('history ok')
+    act('hs_tab','trophy'); assert g.locator('.hall button').count()==1; g.locator('.hall button').click(force=True); assert g.evaluate('V')=='history'; act('hs_tab','data'); assert 'このクラブでの通算' in g.inner_text('main'); nav('ホーム'); nav('成績'); assert g.evaluate('HC') is None; print('history ok')
     # backup keeps the old club
     nav('ホーム'); act('go','settings'); g.evaluate("navigator.canShare=undefined")
     with g.expect_download() as dl: act('export')
@@ -43,7 +43,7 @@ try:
     g.evaluate("""()=>{const c=S.careers[0];c.matches.push({id:'mmmmmmm1',created:9,season:2,round:1,comp:'Premier League',ha:'H',opp:'Arsenal',gf:0,ga:4,goals:[],oppGoals:[],mom:null,momName:'',momRating:null,red:null,redName:'',special:false,note:'',et:false,pks:null,photo:false});save();go('home')}""")
     tap('監督の移籍'); tap('架空のクラブ'); g.locator('[data-act=club]',has_text='Chelsea').click(); g.fill('[data-in=name]','東京ユナイテッド'); tap('このクラブへ移る'); g.wait_for_timeout(200)
     c=st(); assert c['club']=='東京ユナイテッド' and c['midway'] and c['former'][0]['season']==2 and len(c['former'][0]['matches'])==1 and not c['matches'] and 'Wrexham' in sum(c['divisions'],[]) and 'Chelsea' not in sum(c['divisions'],[]),c['former'][0]['season']
-    nav('クラブ史'); act('hs_tab','story'); act('hs_club'); wheel(1); assert g.locator('.chapter').count()==2 and 'ここで別れた章' in g.inner_text('main'); S('m05_midway')
+    nav('成績'); act('hs_tab','story'); act('hs_club'); wheel(1); assert g.locator('.chapter').count()==2 and 'ここで別れた章' in g.inner_text('main'); S('m05_midway')
     # the new club can finish a season
     nav('ホーム'); act('se_start'); assert g.evaluate('V')=='send'; print('midway ok')
     tap('次へ')
@@ -58,7 +58,7 @@ try:
     tap('次へ'); tap('このシーズンを締めくくる'); g.locator('dialog button',has_text='締めくくる').click(); g.wait_for_timeout(300)
     n=st(); assert n['season']==3 and [e['n'] for e in n['past']]==[2] and len(n['former'])==1 and n['since']==2 and len(set(sum(n['divisions'],[])))==92,[n['season'],n['past']]
     act('go','settings'); assert g.locator('[data-act=mv_undo]').count()==0; nav('ホーム')
-    nav('クラブ史'); act('hs_tab','story'); assert g.locator('.chapter').count()==2; act('hs_club'); wheel(0); assert g.locator('.chapter').count()>=1; act('hs_tab','data'); assert '監督の経歴' in g.inner_text('main'); S('m06_after'); print('season after move ok')
+    nav('成績'); act('hs_tab','story'); assert g.locator('.chapter').count()==2; act('hs_club'); wheel(0); assert g.locator('.chapter').count()>=1; act('hs_tab','data'); assert '監督の経歴' in g.inner_text('main'); S('m06_after'); print('season after move ok')
     assert g.evaluate("document.documentElement.scrollWidth")<=390
     print('errors',errs[:5]); b.close()
 finally: srv.terminate()
