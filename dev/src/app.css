@@ -335,3 +335,6 @@ nav button[aria-current="page"]{color:var(--gold);box-shadow:none;background:var
 .attrbar span:last-child{text-align:right;font-weight:800}
 .menu{display:flex;flex-direction:column;gap:8px}
 .tabs button{white-space:nowrap;font-size:14px;padding-left:4px;padding-right:4px}
+.lineup{display:flex;flex-direction:column;gap:6px}.lurow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--panel);border-radius:var(--r2);padding:8px 10px}.lurow.off{opacity:.6}
+.lust{min-width:58px;padding:8px;border-radius:999px;border:1px solid var(--line,#8884);background:none;color:inherit;font-weight:700}.lust.on{background:var(--btn);color:var(--btnink,#fff);border-color:transparent}.lust.bn{background:#8883}
+.lun{flex:1;min-width:120px}.lun small{display:block;opacity:.7}.luc{display:flex;gap:6px;width:100%;justify-content:flex-end}.luc button{min-width:48px;padding:6px 8px;border-radius:8px;border:1px solid #8884;background:none;color:inherit}.luc button[aria-pressed=true]{background:var(--btn);color:var(--btnink,#fff)}

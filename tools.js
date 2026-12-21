@@ -158,6 +158,8 @@ function commitMatch(c, m) {
   const base = old || { ...newMatch(c), season: c.season };
   const x = { ...base, created: old ? old.created : Date.now(), comp: m.comp, round: m.round ?? base.round ?? null, ha: m.ha, opp: m.opp, gf: m.gf, ga: m.ga };
   for (const k of ['goals', 'oppGoals']) if (m[k].length) x[k] = m[k];
+  for (const k of ['date', 'form']) if (m[k]) x[k] = m[k];
+  if (m.lineup && m.lineup.length) { x.lineup = m.lineup; applyLineup(c, x); }
   for (const k of ['mom', 'momName', 'red', 'redName', 'note', 'special', 'pks']) if (m[k]) x[k] = m[k];
   if (m.et || m.pks) x.et = m.et || x.et;
   const fit = (a, n, make) => { while (a.length < n) a.push(make()); a.length = n; };
@@ -206,6 +208,7 @@ function aiPrompt(c, type) {
   return head + {
     players: `【選手】1行に1人。\n名前 ポジション 背番号 年齢歳 OVR\nポジションは ${POS.join(' ')}。サブは「ST/LW」のように書く。\n分かる項目だけ後ろに足せる：172cm 右利き 国籍:スペイン 価値€12M 移籍金€5M 能力80/70/60/85/50/75（ペース/シュート/パス/ドリブル/守備/フィジカル。GKはダイビング/ハンドリング/キック/反射神経/スピード/ポジショニング） 出場10 得点3 アシスト2 評価7.2 無失点4 呼び名:（日本語の短い呼び方）\n例）\nY. Pino CAM/LW 10 23歳 85 172cm 右利き 国籍:スペイン 呼び名:ピノ\n\n登録済みの選手（同じ表記にする）：${names}`,
     matches: `【試合】1行に1試合。スコアは必ず「自分-相手」の順。\n第1節 相手クラブ名 H 2-1 得点:選手名 12分, 選手名(PK) A:選手名 MOM:選手名 失点:相手の選手名 45分\nH=ホーム、A=アウェイ、N=中立地。リーグ以外は大会名（FAカップ、EFLカップ、チャンピオンズリーグなど）を行に入れる。PK戦は「PK4-3」。思い出は行の最後に「メモ:◯◯」。\n\n自分のクラブの選手（この表記を使う）：${names}\nクラブ名の表記：${c.divisions[myDiv(c)].filter(x => x !== c.club).join('、')}（ほかは英語の正式名）`,
+    detail: `【試合の詳細】写真は試合後の画面（スタメン・ベンチ・交代・評価など）。1試合ごとに「試合」で始まる行を置き、その下に行を足す。スコアは必ず「自分-相手」の順。\n試合 第15節 相手クラブ名 A 0-1 日付:2027-12-08 形:3-4-2-1 得点:選手名 23分 A:アシストの選手 失点:相手の選手名 80分\n先発 1 姓 GK, 3 姓 LB, 7 姓 CF(C)  ← 背番号 姓 ポジション。キャプテンは(C)。11人\nベンチ 22 姓, 21 姓\n交代 60分 下がる選手→入る選手, 70分 …\nカード 選手名 Y 35分（Y=警告 YY=2枚目 R=退場）\n評価 選手名 8.2, 選手名 7.1\nポジションは ${POS.join(' ')}。自分のクラブの選手だけ書く。選手名は次の表記を使う：${squad(c).map(p => p.name).join('、') || 'まだ登録なし'}\n画面にない行は省く。\n\n`,
     table: `【順位表】1行に1クラブ。\nクラブ名 勝 分 敗 得点 失点\nクラブ名は次の表記を使う：${c.divisions[myDiv(c)].join('、')}`,
     transfers: `【移籍】1行に1件。\n加入 名前 ポジション 年齢歳 OVR80 完全 €20M 前のクラブ名 夏\n退団 名前 完全 €35M 移籍先クラブ名 冬\n種類は 完全／レンタル／フリー／ユース昇格／引退。\n\n在籍中の選手（退団はこの表記を使う）：${names}`
   }[type];
@@ -223,23 +226,25 @@ async function copyPrompt(c, type) {
 
 /* ---------- かんたん取り込み ---------- */
 let IM = { type: 'matches', text: '', rows: null };
-const IM_TYPES = [['matches', '試合'], ['players', '選手'], ['transfers', '移籍'], ['table', '順位表']];
+const IM_TYPES = [['matches', '試合'], ['detail', '試合の詳細'], ['players', '選手'], ['transfers', '移籍'], ['table', '順位表']];
 const IM_HINT = {
   matches: ['第3節 アーセナル H 2-1 ピノ2 MOM ピノ\n第4節 チェルシー A 0-0\nFAカップ リーズ 1-1 PK4-3', '1行に1試合。メモのままで大丈夫です。スコアは「自分-相手」の順で書きます（○●を付ければ逆でも直します）。'],
+  detail: ['試合 第15節 ノーリッジ A 0-1 日付:2027-12-08 形:3-4-2-1 得点:Adams 23分\n先発 1 Jaouen GK, 3 Leonard LB, 7 Adams CF(C)\nベンチ 22 Bertrand, 21 Lemos\n交代 60分 Murphy→Blake\nカード Wells Y 35分\n評価 Adams 8.2', '試合の後の画面（先発・ベンチ・交代・評価の写真）から、AIに作らせた文字を貼ります。1試合ごとに「試合」で始まる行を置きます。'],
   players: ['Y. Pino CAM/LW 10 23歳 85', '1行に1人。名前とポジションがあれば登録できます。'],
   transfers: ['加入 佐藤 ST 21歳 €20M アーセナル\n退団 Y. Pino €35M 冬', '1行に1件。加入・退団の言葉を入れます。'],
   table: ['アーセナル 26 7 5 80 30', '1行に1クラブ。「クラブ名 勝 分 敗 得点 失点」の順です。']
 };
 const matchRow = (c, m, i) => m.bad ? `<div><span class="warn">読めない行：${esc(m.bad)}</span></div>`
-  : `<button data-act="im_row" data-v="${i}"><span><span class="mu">${m.round ? '第' + m.round + '節・' : ''}${esc(m.comp)}・${m.ha === 'H' ? 'ホーム' : m.ha === 'A' ? 'アウェイ' : '中立地'}${m.haGuess ? '（指定なし）' : ''}</span>${sameMatch(c, m) ? ' <i class="upd">更新</i>' : ''}<br><b class="${m.opp ? '' : 'warn'}">${esc(m.opp || '相手を選んでください')}</b><br><span class="mu">${esc([m.goals.map(g => (g.kind === 'OG' ? 'OG' : g.name) + (g.min ? ' ' + g.min + "'" : '')).join('、'), m.momName ? 'MOM ' + m.momName : ''].filter(Boolean).join('　'))}</span>${m.warn.length || m.leftover ? `<br><span class="warn">未読：${esc([...m.warn, m.leftover].filter(Boolean).join(' '))}</span>` : ''}</span><span class="num score">${m.gf}-${m.ga}${m.pks ? `<small>PK ${m.pks[0]}-${m.pks[1]}</small>` : ''}</span></button>`;
+  : `<button data-act="im_row" data-v="${i}"><span><span class="mu">${m.round ? '第' + m.round + '節・' : ''}${esc(m.comp)}・${m.ha === 'H' ? 'ホーム' : m.ha === 'A' ? 'アウェイ' : '中立地'}${m.haGuess ? '（指定なし）' : ''}</span>${sameMatch(c, m) ? ' <i class="upd">更新</i>' : ''}<br><b class="${m.opp ? '' : 'warn'}">${esc(m.opp || '相手を選んでください')}</b><br><span class="mu">${esc([m.goals.map(g => (g.kind === 'OG' ? 'OG' : g.name) + (g.min ? ' ' + g.min + "'" : '')).join('、'), m.momName ? 'MOM ' + m.momName : ''].filter(Boolean).join('　'))}</span>${m.lineup && m.lineup.length ? `<br><span class="mu">先発${m.lineup.filter(e => e.st).length}・ベンチ${m.lineup.filter(e => !e.st).length}${m.luNew ? '・名簿にない' + m.luNew + '人' : ''}${m.form ? '・' + m.form : ''}${m.date ? '・' + m.date : ''}</span>` : ''}${m.warn.length || m.leftover ? `<br><span class="warn">未読：${esc([...m.warn, m.leftover].filter(Boolean).join(' '))}</span>` : ''}</span><span class="num score">${m.gf}-${m.ga}${m.pks ? `<small>PK ${m.pks[0]}-${m.pks[1]}</small>` : ''}</span></button>`;
 const trRow = (c, r, i) => `<button data-act="im_row" data-v="${i}"><span><span class="res ${r.kind === 'in' ? 'w' : 'l'}">${r.kind === 'in' ? '加入' : '退団'}</span>　<b>${esc(r.name || '―')}</b><br><span class="mu">${esc([r.type, r.pos, r.club, r.window].filter(Boolean).join('・'))}</span>${r.error ? `<br><span class="warn">${r.error}</span>` : ''}</span><span class="num fee">${r.fee != null ? money(c, r.fee) : ''}</span></button>`;
+const isM = () => IM.type === 'matches' || IM.type === 'detail';
 function vImport(c) {
   const rows = IM.rows;
   let body;
   if (rows) {
-    const good = rows.filter(r => !r.bad && (IM.type === 'matches' ? r.opp : !r.error)), stuck = rows.filter(r => !r.bad && !(IM.type === 'matches' ? r.opp : !r.error)).length;
+    const good = rows.filter(r => !r.bad && (isM() ? r.opp : !r.error)), stuck = rows.filter(r => !r.bad && !(isM() ? r.opp : !r.error)).length;
     body = `${sec(rows.length + '行を読み取りました', 'タップで直す・外す')}
-    <div class="list">${rows.map((r, i) => IM.type === 'matches' ? matchRow(c, r, i) : trRow(c, r, i)).join('')}</div>
+    <div class="list">${rows.map((r, i) => isM() ? matchRow(c, r, i) : trRow(c, r, i)).join('')}</div>
     <button class="primary" data-act="im_save" ${good.length && !stuck ? '' : 'disabled'}>${stuck ? '直す行が' + stuck + '件あります' : good.length + '件を保存する'}</button>
     <button class="line" data-act="im_back">文字を直す</button>`;
   } else {
@@ -289,10 +294,10 @@ async function toolAct(a, v, c) {
       if (!n) { toast('クラブ名と数字が見つかりません'); return true; }
       for (const [club, row] of Object.entries(rows)) setRow(c, club, row);
       save(); IM.text = ''; go('table'); toast(n + 'クラブを読み取りました');
-    } else { const rows = IM.type === 'matches' ? parseMatches(c, IM.text) : parseTransfers(c, IM.text); if (!rows.length) toast('読み取れる行がありません'); else { IM.rows = rows; render(); } }
+    } else { const rows = IM.type === 'detail' ? parseDetail(c, IM.text) : isM() ? parseMatches(c, IM.text) : parseTransfers(c, IM.text); if (!rows.length) toast('読み取れる行がありません'); else { IM.rows = rows; render(); } }
   }
   else if (a === 'im_row') {
-    const i = +v, r = IM.rows[i], m = IM.type === 'matches';
+    const i = +v, r = IM.rows[i], m = isM();
     const how = await ask(m ? (r.opp || '相手が未選択') + '　' + r.gf + '-' + r.ga : r.name || 'この行', '直す所を選んでください。', [...(m ? [['opp', '相手を選ぶ'], ['ha', 'ホーム／アウェイを切り替え'], ['swap', 'スコアを入れ替え']] : [['kind', '加入／退団を切り替え'], ...(r.kind === 'in' ? [['pos', 'ポジションを選ぶ']] : [['pid', '選手を選ぶ']])]), ['del', 'この行を外す', 'line danger'], ['', '閉じる', 'primary']]);
     if (how === 'del') { IM.rows.splice(i, 1); if (!IM.rows.length) IM.rows = null; }
     else if (how === 'ha') { r.ha = r.ha === 'H' ? 'A' : r.ha === 'A' ? 'N' : 'H'; r.haGuess = false; }
@@ -305,9 +310,9 @@ async function toolAct(a, v, c) {
   }
   else if (a === 'im_save') {
     let n = 0;
-    if (IM.type === 'matches') for (const m of IM.rows.filter(r => !r.bad && r.opp).sort((x, y) => (x.round || 0) - (y.round || 0))) { commitMatch(c, m); n++; }
+    if (isM()) for (const m of IM.rows.filter(r => !r.bad && r.opp).sort((x, y) => (x.round || 0) - (y.round || 0))) { commitMatch(c, m); n++; }
     else for (const r of IM.rows.filter(r => !r.error)) { TF = { ...newTransfer(c, r.kind), ...r, id: uid() }; delete TF.error; if (saveTransfer(c)) n++; }
-    TF = null; IM.rows = null; IM.text = ''; save(); go(IM.type === 'matches' ? 'matches' : 'transfers'); toast(n + '件を保存しました');
+    TF = null; IM.rows = null; IM.text = ''; save(); go(isM() ? 'matches' : 'transfers'); toast(n + '件を保存しました');
   }
   else if (a === 'qk_open') { QK = newQuick(c); go('quick'); }
   else if (a === 'qk_comp') { const r = await listWheel(c, '大会', 'extraComps', comps(c), QK.comp); if (r) { QK = { ...QK, comp: r, round: newQuick(c, { comp: r, ha: 'A' }).round }; render(true); } }

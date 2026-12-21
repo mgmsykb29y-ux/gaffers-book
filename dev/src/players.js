@@ -27,7 +27,7 @@ const phKey = (c, p) => c.id + ':' + p.id;
 /* 6種のマーク。得点王・アシスト王・最高額は記録から自動 */
 function marks(c, p) {
   const m = [], top = k => Math.max(0, ...c.players.map(x => statOf(x, c.season)[k]));
-  const s = statOf(p, c.season);
+  const s = pStat(c, p, c.season);
   if (s.goals > 0 && s.goals === top('goals')) m.push(['👑', 'チーム得点王']);
   if (s.assists > 0 && s.assists === top('assists')) m.push(['🎯', 'チームアシスト王']);
   if (p.fee > 0 && p.fee === Math.max(...c.players.map(x => x.fee || 0))) m.push(['💎', 'クラブ最高額の加入']);
@@ -106,11 +106,11 @@ const flag = n => { const c = ISO[n]; if (!c) return ''; return c.includes('-') 
 const POSJA = { GK: 'ゴールキーパー', CB: 'センターバック', RB: '右サイドバック', LB: '左サイドバック', CDM: '守備的ミッドフィルダー', CM: 'セントラルミッドフィルダー', CAM: '攻撃的ミッドフィルダー', RM: '右ミッドフィルダー', LM: '左ミッドフィルダー', RW: '右ウイング', LW: '左ウイング', ST: 'ストライカー' };
 const PCOLS = [['age', '年齢'], ['ovr', 'OVR'], ['apps', '試合'], ['goals', 'ゴール'], ['assists', 'アシスト'], ['rating', '評価'], ['value', '市場価値']];
 const colVal = (c, p, k) => {
-  const s = statOf(p, c.season);
+  const s = pStat(c, p, c.season);
   return k === 'age' ? (ageOf(c, p) ?? '―') : k === 'ovr' ? (p.ovr ?? '―') : k === 'rating' ? (s.rating != null ? s.rating.toFixed(1) : '―') : k === 'value' ? money(c, valueAt(p, c.season)) : s[k];
 };
 const squadOrder = c => {
-  const key = { num: p => p.num ?? 999, ovr: p => -(p.ovr ?? 0), age: p => ageOf(c, p) ?? 999, value: p => -(valueAt(p, c.season) ?? 0), goals: p => -statOf(p, c.season).goals, assists: p => -statOf(p, c.season).assists, apps: p => -statOf(p, c.season).apps }[PL.sort];
+  const key = { num: p => p.num ?? 999, ovr: p => -(p.ovr ?? 0), age: p => ageOf(c, p) ?? 999, value: p => -(valueAt(p, c.season) ?? 0), goals: p => -pStat(c, p, c.season).goals, assists: p => -pStat(c, p, c.season).assists, apps: p => -pStat(c, p, c.season).apps }[PL.sort];
   const cmp = (a, b) => key ? key(a) - key(b) || (a.name.localeCompare(b.name, 'ja')) : a.name.localeCompare(b.name, 'ja');
   return GROUPS.map(([code, label, list]) => ({ code, label, rows: c.players.filter(inSquad).filter(p => list.includes(p.pos)).sort(cmp) }));
 };
@@ -170,7 +170,7 @@ const loanFromOf = (c, p) => { const t = [...c.transfers].reverse().find(x => x.
 function seasonRows(c, p) {
   const out = [];
   for (let n = c.season; n >= firstSeason(c); n--) {
-    const s = playerSeason(c, p, n), has = p.stats[n] || s.goals || s.assists;
+    const s = pStat(c, p, n), has = p.stats[n] || s.apps || s.goals || s.assists;
     if (has) out.push({ club: c.club, label: seasonLabel(c.ver, n), n, apps: s.apps || 0, goals: s.goals || 0, assists: s.assists || 0, mins: s.mins, loan: p.loan && n === c.season, from: p.loan && n === c.season ? loanFromOf(c, p) : '', own: true });
   }
   for (const x of p.prior || []) out.push({ club: x.club, label: x.label, apps: x.apps, goals: x.goals, assists: x.assists, mins: x.mins, loan: !!x.from, from: x.from, youth: !!x.youth, own: false });
@@ -178,16 +178,11 @@ function seasonRows(c, p) {
 }
 const crest = (c, r) => r.own ? badge(c) : `<span class="badge" style="--c:#6b6870">${esc(initials(r.club))}</span>`;
 function pTab(c, p) {
-  const n = c.season, s = statOf(p, n), gk = p.pos === 'GK';
+  const n = c.season, s = pStat(c, p, n), gk = p.pos === 'GK';
   if (PT === 'matches') {
-    const sn = selSeason(c), rows = seasonMatches(c, sn).filter(m => (SEL.comp === 'all' || m.comp === SEL.comp)).map(m => {
-      const ev = [];
-      for (const g of m.goals) { if (g.pid === p.id && g.kind !== 'OG') ev.push(['G', g.min]); if (g.ast === p.id) ev.push(['A', g.min]); }
-      if (m.mom === p.id) ev.push(['MOM', '']);
-      return ev.length ? { m, ev } : null;
-    }).filter(Boolean).reverse();
-    return `${filterBar(c)}<div class="box"><p class="mu">先発・ベンチ・出場時間は第2段階で入ります。いまは、得点・アシスト・MOMの試合を表示しています。</p></div>
-    <section class="plist">${rows.map(({ m, ev }) => `<button class="mrow" data-act="mx_open" data-v="${esc(m.id)}"><span><span class="mu">${m.round ? '第' + m.round + '節　' : ''}${esc(m.comp)}</span></span><span class="tag">${ev.map(([k, t]) => k + (t ? ' ' + t + "'" : '')).join('　')}</span><b>${esc(m.opp)}</b><span class="mu"><i class="res ${resultOf(m)[1]}">${resultOf(m)[0]}</i> ${m.gf}–${m.ga}　${esc(venue(m))}</span></button>`).join('') || '<p class="mu" style="padding:16px">この条件で得点・アシスト・MOMの試合はありません。</p>'}</section>`;
+    const sn = selSeason(c), rows = playerMatches(c, p, sn, SEL.comp || 'all');
+    return `${filterBar(c)}
+    <section class="plist">${rows.map(({ m, e, ev }) => `<button class="mrow" data-act="mx_open" data-v="${esc(m.id)}"><span class="mu">${m.date ? m.date.replace(/-/g, '.') + '　' : ''}${m.round ? '第' + m.round + '節　' : ''}${esc(m.comp)}</span><span class="tag">${[e ? (e.st ? '先発' : e.on ? '途中出場' : 'ベンチ') : '', e && e.rating != null ? e.rating.toFixed(1) : '', ...ev.map(([k, t]) => k + (t ? ' ' + t + "'" : ''))].filter(Boolean).join('　')}</span><b>${esc(m.opp)}</b><span class="mu"><i class="res ${resultOf(m)[1]}">${resultOf(m)[0]}</i> ${m.gf}–${m.ga}　${esc(venue(m))}${e ? '　' + playedMin(e) + '分' : ''}</span></button>`).join('') || '<p class="mu" style="padding:16px">この条件で出場した試合の記録はありません。試合の「出場メンバー」に入れると並びます。</p>'}</section>`;
   }
   if (PT === 'stats') {
     const bars = (gk ? ATTR_GK : ATTR).map((l, i) => `<div class="attrbar"><span>${l}</span><i><b style="width:${p.attrs[i] || 0}%"></b></i><span>${p.attrs[i] ?? '―'}</span></div>`).join('');
@@ -338,7 +333,7 @@ function commitRow(c, r) {
   PF.subs = PF.subs.filter(q => q !== PF.pos);
   if (r.nat && !S.nations.includes(r.nat)) S.nations.push(r.nat);
   const p = commitPlayer(c);
-  if (Object.keys(r.stats).length) p.stats[c.season] = { ...statOf(p, c.season), ...r.stats };
+  if (Object.keys(r.stats).length) p.stats[c.season] = { ...pStat(c, p, c.season), ...r.stats };
   return p;
 }
 const extras = r => [r.age != null ? r.age + '歳' : '', r.ovr != null ? 'OVR ' + r.ovr : '', r.nat || '', r.height ? r.height + 'cm' : '', r.foot ? r.foot + '利き' : '', r.value != null ? '価値' + r.value + 'M' : '', r.fee != null ? '移籍金' + r.fee + 'M' : '', r.attrs ? '能力' : '', Object.keys(r.stats).length ? '成績' : '', r.captain ? '©️' : '', r.legend ? '⭐' : '', r.loan ? '🔄' : ''].filter(Boolean).join('　');

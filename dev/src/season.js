@@ -74,7 +74,7 @@ function vMatches(c) {
   ${older.map(n => `${sec(seasonLabel(c.ver, n), seasonMatches(c, n).length + '試合')}${seasonMatches(c, n).reverse().map(m => matchCard(c, m)).join('')}`).join('')}
   </main>`;
 }
-const newMatch = c => ({ id: uid(), created: Date.now(), round: null, season: c.season, comp: divName(c, myDiv(c)), ha: 'H', opp: '', gf: 0, ga: 0, goals: [], oppGoals: [], mom: null, momName: '', momRating: null, red: null, redName: '', special: false, note: '', et: false, pks: null, photo: false, isNew: true });
+const newMatch = c => ({ id: uid(), created: Date.now(), round: null, season: c.season, comp: divName(c, myDiv(c)), ha: 'H', opp: '', gf: 0, ga: 0, goals: [], oppGoals: [], date: '', form: '', lineup: [], mom: null, momName: '', momRating: null, red: null, redName: '', special: false, note: '', et: false, pks: null, photo: false, isNew: true });
 function sizeGoals() {
   const fit = (a, n, make) => { while (a.length < n) a.push(make()); a.length = n; };
   fit(MF.goals, MF.gf, () => ({ pid: null, name: '', min: '', ast: null, astName: '', kind: '' }));
@@ -91,6 +91,7 @@ function vMatchForm(c) {
   ${cup && f.pks ? stepper('mx_pks', '0', 'PK 自分', f.pks[0]) + stepper('mx_pks', '1', 'PK 相手', f.pks[1]) : ''}
   ${f.gf ? sec('得点者', '入れなくてもOK') + f.goals.map((g, i) => `<div class="goal"><b class="num">${i + 1}</b><div class="picks">${pickBtn('mx_g', i + ':pid', '得点', g.kind === 'OG' ? 'OG' : g.name || '―')}${pickBtn('mx_g', i + ':min', '時間', g.min ? g.min + '分' : '―')}${pickBtn('mx_g', i + ':ast', 'A', g.astName || '―')}${pickBtn('mx_g', i + ':kind', '種類', kindLabel(g.kind))}</div></div>`).join('') : ''}
   ${f.ga ? sec('相手の得点者', '入れなくてもOK') + f.oppGoals.map((g, i) => `<div class="goal"><b class="num">${i + 1}</b><div class="picks"><input class="field small" data-in="opp${i}" maxlength="30" value="${esc(g.name)}" placeholder="相手の選手名" aria-label="相手の得点者${i + 1}">${pickBtn('mx_o', i + ':min', '時間', g.min ? g.min + '分' : '―')}${pickBtn('mx_o', i + ':kind', '種類', kindLabel(g.kind))}</div></div>`).join('') : ''}
+  ${lineupSection(c, f)}
   <div class="picks one">${pickBtn('mx_mom', '', 'MOM', f.momName || '―')}</div>
   <div class="tags"><button data-act="mx_special" aria-pressed="${f.special}">★ 思い出の試合にする</button></div>
   ${f.special ? `<div class="picks">${pickBtn('mx_rating', '', 'MOMの評価', f.momRating != null ? f.momRating.toFixed(1) : '―')}${pickBtn('mx_red', '', '退場', f.redName || 'なし')}</div>
@@ -353,7 +354,7 @@ function cleanSeason(raw) {
       goals: arr(m.goals, 50).map(g => ({ pid: id(g.pid), name: str(g.name, 30), min: min(g.min), ast: id(g.ast), astName: str(g.astName, 30), kind: kind(g.kind) })),
       oppGoals: arr(m.oppGoals, 50).map(g => ({ name: str(g.name, 30), min: min(g.min), kind: kind(g.kind) })),
       mom: id(m.mom), momName: str(m.momName, 30), momRating: real(m.momRating, 0, 10), red: id(m.red), redName: str(m.redName, 30), special: !!m.special, note: str(m.note, 600), et: !!m.et,
-      pks: Array.isArray(m.pks) ? [int(m.pks[0], 0, 50, 0), int(m.pks[1], 0, 50, 0)] : null, photo: !!m.photo
+      date: /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : '', form: str(m.form, 12), lineup: cleanLineup(m.lineup), pks: Array.isArray(m.pks) ? [int(m.pks[0], 0, 50, 0), int(m.pks[1], 0, 50, 0)] : null, photo: !!m.photo
     })),
     transfers: arr(raw.transfers, 1000).map(t => ({
       id: id(t.id) || uid(), season: int(t.season, 1, 60, 1), kind: t.kind === 'out' ? 'out' : 'in', type: [...IN_TYPES, ...OUT_TYPES].includes(t.type) ? t.type : '完全', window: t.window === '冬' ? '冬' : '夏',

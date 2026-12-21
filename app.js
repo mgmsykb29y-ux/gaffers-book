@@ -1,6 +1,6 @@
 'use strict';
 /* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js、記録は season.js） */
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };
@@ -370,6 +370,7 @@ document.addEventListener('click', async e => {
     return render(true);
   }
   if (c && await playerAct(a, v, c)) return;
+  if (c && await lineupAct(a, v, c)) return;
   if (c && await seasonAct(a, v, c)) return;
   if (c && await toolAct(a, v, c)) return;
   if (c && await historyAct(a, v, c)) return;
