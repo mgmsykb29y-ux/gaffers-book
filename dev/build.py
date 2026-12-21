@@ -1,10 +1,10 @@
 import json,base64,hashlib,os,shutil
 src='src'; d=json.load(open('leagues.json'))
 leagues='window.LEAGUES='+json.dumps(d,ensure_ascii=False,separators=(',',':'))+';\n'
-css=open(f'{src}/app.css').read(); js=open(f'{src}/players.js').read()+open(f'{src}/season.js').read()+open(f'{src}/lineup.js').read()+open(f'{src}/social.js').read()+open(f'{src}/tools.js').read()+open(f'{src}/history.js').read()+open(f'{src}/finish.js').read()+open(f'{src}/sync.js').read()+open(f'{src}/move.js').read()+open(f'{src}/app.js').read()
+css=open(f'{src}/app.css').read(); js=open(f'{src}/players.js').read()+open(f'{src}/season.js').read()+open(f'{src}/lineup.js').read()+open(f'{src}/social.js').read()+open(f'{src}/poster.js').read()+open(f'{src}/insight.js').read()+open(f'{src}/tools.js').read()+open(f'{src}/history.js').read()+open(f'{src}/finish.js').read()+open(f'{src}/sync.js').read()+open(f'{src}/move.js').read()+open(f'{src}/app.js').read()
 FONT='<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Serif+JP:wght@900&family=Shippori+Mincho+B1:wght@800&family=Noto+Sans+JP:wght@400;700&display=swap">'
 os.makedirs('dist',exist_ok=True)
-files=['app.css','players.js','season.js','lineup.js','social.js','tools.js','history.js','finish.js','sync.js','move.js','app.js','icon-180.png','icon-192.png','icon-512.png','head-list.jpg','head-home.jpg','head-new.jpg','head-hist.jpg']
+files=['app.css','players.js','season.js','lineup.js','social.js','poster.js','insight.js','tools.js','history.js','finish.js','sync.js','move.js','app.js','icon-180.png','icon-192.png','icon-512.png','head-list.jpg','head-home.jpg','head-new.jpg','head-hist.jpg']
 for f in files: shutil.copy(f'{src}/{f}',f'dist/{f}')
 open('dist/leagues.js','w').write(leagues)
 html=f'''<!doctype html>
@@ -28,6 +28,8 @@ html=f'''<!doctype html>
 <script src="season.js"></script>
 <script src="lineup.js"></script>
 <script src="social.js"></script>
+<script src="poster.js"></script>
+<script src="insight.js"></script>
 <script src="tools.js"></script>
 <script src="history.js"></script>
 <script src="finish.js"></script>

@@ -1,6 +1,6 @@
 'use strict';
 /* Gaffer's Book  キャリア・保存・バックアップ（選手は players.js、記録は season.js） */
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const L = window.LEAGUES;
 const COUNTRIES = { eng: 'イングランド', ger: 'ドイツ', esp: 'スペイン' };
 const CUPS = { eng: ['FAカップ', 'EFLカップ'], ger: ['DFBポカール'], esp: ['コパ・デル・レイ'] };

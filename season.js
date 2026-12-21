@@ -98,7 +98,7 @@ function vMatchForm(c) {
   <textarea class="field" data-in="note" maxlength="600" placeholder="この試合の思い出" aria-label="思い出">${esc(f.note)}</textarea>
   ${url ? `<img class="mphoto" src="${esc(url)}" alt="試合の写真">` : ''}<label class="line">${url ? '写真を変える' : '＋ 試合の写真'}<input type="file" accept="image/*" data-ch="mphoto" hidden></label>` : ''}
   <button class="primary" data-act="mx_save">保存する</button>
-  ${f.isNew ? '' : '<button class="line danger" data-act="mx_del">この試合を消す</button>'}</main>`;
+  ${f.isNew ? '' : `${(f.lineup || []).some(e => e.st) ? `<button class="line gold" data-act="cd_open" data-v="xi:${esc(f.id)}">スタメン発表を画像にする</button>` : ''}${f.goals.some(g => g.pid) ? `<button class="line gold" data-act="cd_open" data-v="goal:${esc(f.id)}:0">GOALポスターを作る</button>` : ''}<button class="line danger" data-act="mx_del">この試合を消す</button>`}</main>`;
 }
 
 /* ---------- 移籍 ---------- */

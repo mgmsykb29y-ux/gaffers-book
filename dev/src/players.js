@@ -188,6 +188,7 @@ function pTab(c, p) {
   if (PT === 'stats') {
     const bars = (gk ? ATTR_GK : ATTR).map((l, i) => `<div class="attrbar"><span>${l}</span><i><b style="width:${p.attrs[i] || 0}%"></b></i><span>${p.attrs[i] ?? '―'}</span></div>`).join('');
     return `<div class="statcard"><h3>能力<small>OVR ${p.ovr ?? '―'}</small></h3>${p.attrs.some(x => x != null) ? radar(p) + bars : '<p class="mu">メニューの「編集」で能力6項目を入れると、ここに出ます。</p>'}</div>
+    <div class="statcard"><h3>成長ログ</h3>${growthLog(c, p)}</div>
     <div class="statcard"><h3>市場価値の推移</h3>${valueChart(c, p)}</div>
     <div class="statcard"><h3>今季の成績<small>${esc(seasonLabel(c.ver, n))}</small></h3><div class="stats ${gk ? 'five' : 'four'}">${[['試合', s.apps], ['ゴール', s.goals], ['アシスト', s.assists], ['評価', s.rating != null ? s.rating.toFixed(1) : '―'], ...(gk ? [['無失点', s.cs]] : [])].map(([l, v]) => `<div><div class="num">${v}</div><div class="mu">${l}</div></div>`).join('')}</div><button class="line gold" data-act="stats" style="width:100%;margin-top:12px">成績を入力する</button></div>`;
   }
@@ -254,6 +255,7 @@ function commitPlayer(c) {
   const f = PF, old = f.id ? player(c, f.id) : null;
   const p = old || { id: uid(), values: {}, stats: {}, posY: 25, left: null, away: false };
   Object.assign(p, { nick: (f.nick || '').trim(), name: f.name.trim(), pos: f.pos, subs: f.subs, num: f.num, age: f.age, ageSeason: c.season, nat: f.nat, height: f.height, weight: f.weight ?? null, foot: f.foot, ovr: f.ovr, fee: f.fee, attrs: f.attrs, captain: f.captain, legend: f.legend, loan: f.loan });
+  if (f.ovr != null) { p.ovrs = { ...(p.ovrs || {}), [c.season]: f.ovr }; }
   if (f.value != null) p.values[c.season] = f.value;
   else if (valueAt(p, c.season) != null) delete p.values[c.season];
   if (p.captain) c.players.forEach(x => { if (x !== p) x.captain = false; });
@@ -372,6 +374,7 @@ function cleanPlayers(list) {
     num: int(p.num, 1, 99), age: int(p.age, 14, 60), ageSeason: int(p.ageSeason, 1, 60, 1), nat: str(p.nat, 20) || null, height: int(p.height, 140, 230), weight: int(p.weight, 40, 150), contract: int(p.contract, 1, 70), blurb: str(p.blurb, 400), prior: (Array.isArray(p.prior) ? p.prior : []).slice(0, 30).filter(x => x && str(x.club, 40)).map(x => ({ club: str(x.club, 40), label: str(x.label, 30), apps: int(x.apps, 0, 999, 0), goals: int(x.goals, 0, 999, 0), assists: int(x.assists, 0, 999, 0), mins: int(x.mins, 0, 99999), from: str(x.from, 40), youth: !!x.youth })), foot: ['右', '左', '両'].includes(p.foot) ? p.foot : '',
     ovr: int(p.ovr, 1, 99), fee: real(p.fee, 0, 999), attrs: Array.from({ length: 6 }, (_, i) => int(p.attrs && p.attrs[i], 1, 99)),
     captain: !!p.captain, legend: !!p.legend, loan: !!p.loan, posY: int(p.posY, 0, 100, 25),
+    ...(p.ovrs && Object.keys(p.ovrs).length ? { ovrs: bySeason(p.ovrs, v => int(v, 1, 99)) } : {}),
     values: bySeason(p.values, v => real(v, 0, 999)),
     stats: bySeason(p.stats, s => s && typeof s === 'object' ? { apps: int(s.apps, 0, 200, 0), goals: int(s.goals, 0, 200, 0), assists: int(s.assists, 0, 200, 0), cs: int(s.cs, 0, 200, 0), rating: real(s.rating, 0, 10) } : null)
   }));

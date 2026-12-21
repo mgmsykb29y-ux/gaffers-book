@@ -44,6 +44,7 @@ function autoPosts(c, m) {
   }
   const verb = F.res === 'w' ? pick(['WIN!', '勝利！', 'FULL TIME — 勝ちました']) : F.res === 'd' ? pick(['FULL TIME — 引き分け', 'DRAW']) : pick(['FULL TIME', '悔しい結果']);
   posts.push({ who: 'official', name: club + ' 公式', time: '試合後', text: `${verb}\n${club} ${score} ${opp}（${m.comp}${m.round ? ' 第' + m.round + '節' : ''}・${ha}）`, likes: likes(900, 3000), comments: [fan(F.res === 'w' ? pick(['最高の夜！', '帰り道が軽い', 'ありがとう選手たち']) : F.res === 'd' ? pick(['勝ち点1は悪くない', '惜しかった…']) : pick(['次だ次', '下を向くな'])), fan(F.streak >= 3 && F.res === 'w' ? `${F.streak}連勝！止まらない` : F.streak >= 3 && F.res === 'l' ? `${F.streak}連敗…ここが踏ん張りどころ` : F.cs ? '無失点、守備陣に拍手' : pick(['次も応援に行く', '応援してるぞ']))] });
+  if (F.total % 50 === 0) posts.push({ who: 'official', name: club + ' 公式', time: '記念', text: `MILESTONE\n${F.total}試合目を迎えました。ここまで応援ありがとうございます！`, likes: likes(1200, 3400), comments: [fan('おめでとう！これからもついていく')] });
   /* 選手の投稿：得点者かMOM */
   const star = Object.entries(F.byP).sort((a, b) => b[1] - a[1])[0], momId = m.mom;
   const tid = star ? star[0] : momId;

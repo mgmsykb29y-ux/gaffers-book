@@ -114,12 +114,13 @@ function vNationalForm(c) {
 }
 
 /* ================= 画像として保存 ================= */
-const CARD_TYPES = [['season', 'シーズン'], ['trophy', 'トロフィー'], ['player', '選手'], ['transfer', '移籍'], ['match', '試合'], ['best', 'ベスト11']];
+const CARD_TYPES = [['season', 'シーズン'], ['trophy', 'トロフィー'], ['player', '選手'], ['transfer', '移籍'], ['match', '試合'], ['best', 'ベスト11'], ['xi', 'スタメン発表'], ['goal', 'GOAL'], ['milestone', '記念']];
 const CARD_BG = { season: 'season', trophy: 'trophy', player: 'player', transfer: 'transfer', match: 'match', best: 'season' };
 let CD = { type: 'season', id: null, bg: 1, url: '', blob: null, back: 'history', seq: 0 };
 
 /* 種類ごとに選べるもの [id, 表示名, データ] */
 function cardItems(c, type) {
+  if (CUSTOM_CARDS.includes(type)) return posterItems(c, type);
   if (type === 'season') return allSeasons(c).filter(s => s.cur || s.p).reverse().map(s => [String(s.n), seasonLabel(c.ver, s.n) + 'シーズン', s]);
   if (type === 'trophy') return [...c.past.flatMap(p => p.trophies.map((t, i) => [p.n + ':' + i, seasonLabel(c.ver, p.n) + '　' + t, { n: p.n, name: t }])), ...ntWins(c).map(([n, name, x]) => ['n:' + x.id, seasonLabel(c.ver, n) + '　' + name, { n, name }])].reverse();
   if (type === 'player') return [...c.players].sort((a, b) => inSquad(b) - inSquad(a) || (a.num ?? 999) - (b.num ?? 999)).map(p => [p.id, p.name, p]);
@@ -160,6 +161,7 @@ async function framed(g, img, x, y, w, h, posY) {
 async function drawCard(c, type, data, bg) {
   const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1350;
   const g = cv.getContext('2d');
+  if (CUSTOM_CARDS.includes(type)) return drawCustom(c, type, data, cv, g, bg);
   const back = await loadImage(art('card/' + CARD_BG[type] + '_' + bg));
   g.fillStyle = '#08080b'; g.fillRect(0, 0, 1080, 1350);
   if (back) cover(g, back, 0, 0, 1080, 1350);
@@ -256,7 +258,7 @@ function vCards(c) {
   return `<main>${hero('head-list', 'SHARE CARD', '画像として保存', CD.back)}
   <div class="tags">${CARD_TYPES.map(([v, l]) => `<button data-act="cd_type" data-v="${v}" aria-pressed="${CD.type === v}">${l}</button>`).join('')}</div>
   ${cur ? `<div class="picks one">${pickBtn('cd_item', '', '内容', cur[1])}</div>
-  <div class="thumbs">${[1, 2, 3].map(i => `<button data-act="cd_bg" data-v="${i}" aria-pressed="${CD.bg === i}" aria-label="背景${i}"><img src="${art('card/' + CARD_BG[CD.type] + '_' + i)}" alt=""></button>`).join('')}</div>
+  <div class="thumbs">${CUSTOM_CARDS.includes(CD.type) ? [1, 2].map(i => `<button data-act="cd_bg" data-v="${i}" aria-pressed="${CD.bg === i}" aria-label="色${i}" style="background:${i === 2 ? shade(c.color, .5) : c.color};min-height:46px"></button>`).join('') : [1, 2, 3].map(i => `<button data-act="cd_bg" data-v="${i}" aria-pressed="${CD.bg === i}" aria-label="背景${i}"><img src="${art('card/' + CARD_BG[CD.type] + '_' + i)}" alt=""></button>`).join('')}</div>
   ${CD.url ? `<img class="preview" src="${CD.url}" alt="保存する画像"><button class="primary" data-act="cd_save">この画像を保存・共有</button><p class="mu">開いた画面で「画像を保存」を選ぶと、写真に入ります。画像の長押しでも保存できます。</p>` : '<div class="preview wait">画像を作っています…</div>'}`
     : '<div class="box"><p>この種類は、まだ作れる内容がありません。</p></div>'}</main>`;
 }
@@ -273,7 +275,7 @@ async function shareCard(c) {
 async function finishAct(a, v, c) {
   if (a === 'cd_open') {
     const [type, ...id] = (v || '').split(':');
-    CD.back = ['home', 'history', 'player', 'article', 'best'].includes(V) ? V : 'history';
+    CD.back = ['home', 'history', 'player', 'article', 'best', 'mform'].includes(V) ? V : 'history';
     if (type) { CD.type = type; CD.id = id.join(':') || null; }
     go('cards'); await buildCard(c);
   }

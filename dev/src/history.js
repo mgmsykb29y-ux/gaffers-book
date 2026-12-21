@@ -236,6 +236,7 @@ function vHome(c) {
   <section class="sumcard"><div><small>${esc((info.division != null ? divName(c, info.division) : '').toUpperCase())} · ${esc(seasonLabel(c.ver, n))}</small><div class="big">${info.position ? info.position + '位' : '―'}</div><p>${rounds ? '第' + rounds + '節' : games + '試合'}時点</p></div>
   <div class="pts"><b class="num">${pts}</b> 勝点<p>${games}試合 · ${info.w}勝 ${info.d}分 ${info.l}敗</p><p>得失点差 ${gd > 0 ? '+' : ''}${gd}</p></div></section>
   <button class="line row" data-act="go" data-v="table"><span>順位表を見る</span><span>›</span></button>
+  ${insightBlock(c)}
   ${form5.length ? `<section class="formbox"><div class="row"><h2>直近${form5.length}試合の調子</h2><span class="mu">${SEL.comp === 'all' ? '全大会' : esc(SEL.comp)}</span></div>
   <div class="formrow">${form5.map(m => { const [t, k] = resultOf(m); return `<button data-act="mx_open" data-v="${esc(m.id)}" aria-label="${esc(m.opp)} ${m.gf}対${m.ga} ${t}"><i class="res ${k}">${t}</i><b>${m.gf}–${m.ga}</b><span>${esc(m.opp)}</span><span>${m.round ? '第' + m.round + '節' : esc(m.comp)}</span></button>`; }).join('')}</div>
   <div class="row"><b>${form5.filter(m => m.gf > m.ga).length}勝 ${form5.filter(m => m.gf === m.ga).length}分 ${form5.filter(m => m.gf < m.ga).length}敗</b><span class="mu">${form5.reduce((a, m) => a + m.gf, 0)}得点 / ${form5.reduce((a, m) => a + m.ga, 0)}失点</span></div></section>` : ''}
